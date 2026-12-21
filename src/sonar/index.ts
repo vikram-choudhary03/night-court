@@ -9,6 +9,7 @@ export {
   type AcceptResult,
   type GateStatus,
   type MappedIssue,
+  type PrIssue,
   type SearchOptions,
   type SonarClient,
   type SonarClientOptions,
