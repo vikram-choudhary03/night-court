@@ -1,0 +1,3 @@
+omega-core bin: null
+omega-sdk bin: null
+omega-memory bin: null

@@ -1,0 +1,9 @@
+$ npm view @future-agi/omega@1.9.0 name version bin
+name = '@future-agi/omega'
+version = '1.9.0'
+bin = { omega: 'omega-launch.cjs' }
+
+$ npm view @future-agi/omega-cli version
+npm error code E404
+npm error 404 Not Found - GET https://registry.npmjs.org/@future-agi%2fomega-cli - Not found
+npm error 404

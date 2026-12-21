@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "session_id": "sess_e9210463915afc27",
+  "outcome": {
+    "status": "cancelled"
+  },
+  "exit_code": 143,
+  "exit_classification": "cancelled",
+  "incomplete": {
+    "reason": "cancelled",
+    "had_tool_successes": true
+  },
+  "configured_model": "claude-sonnet-5-5",
+  "tools": {
+    "calls": 1,
+    "successes": 1,
+    "errors": 0,
+    "denials": 0
+  },
+  "permissions": {
+    "mode": "allow-and-record",
+    "auto_approved": 0,
+    "denied": 0
+  },
+  "usage.turn": {
+    "input_tokens": 18216,
+    "output_tokens": 118,
+    "reasoning_output_tokens": 0,
+    "cached_input_tokens": 10509,
+    "cache_write_input_tokens": 7705,
+    "cache_write_1h_input_tokens": 7705
+  },
+  "_top_level_keys": [
+    "approval_bypass",
+    "configured_model",
+    "effective_restrictions",
+    "error",
+    "exit_classification",
+    "exit_code",
+    "incomplete",
+    "model_steps",
+    "outcome",
+    "permissions",
+    "provider",
+    "sandbox_degraded",
+    "schema_version",
+    "session_id",
+    "tools",
+    "usage"
+  ]
+}

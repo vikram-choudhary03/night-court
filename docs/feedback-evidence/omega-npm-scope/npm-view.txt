@@ -1,0 +1,4 @@
+$ npm view @omega/core name version maintainers repository
+name = '@omega/core'
+version = '0.0.1-alpha.7'
+maintainers = 'piglovesyou <email redacted>'

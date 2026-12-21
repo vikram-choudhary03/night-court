@@ -1,0 +1,22 @@
+$ curl -s ".../api/issues/search?componentKeys=vikram-choudhary03_night-court&pullRequest=1&rules=githubactions:S6505"
+{
+  "rule": "githubactions:S6505",
+  "type": "VULNERABILITY",
+  "status": "CLOSED",
+  "issueStatus": "FIXED",
+  "message": "Omitting \"--ignore-scripts\" allows lifecycle scripts to run during package installation.",
+  "tags": [
+    "cwe",
+    "former-hotspot"
+  ],
+  "impacts": [
+    {
+      "softwareQuality": "SECURITY",
+      "severity": "MEDIUM"
+    }
+  ],
+  "component": "vikram-choudhary03_night-court:.github/workflows/ci.yml",
+  "line": null,
+  "creationDate": "2026-12-21T13:16:16+0000"
+}
+total 1

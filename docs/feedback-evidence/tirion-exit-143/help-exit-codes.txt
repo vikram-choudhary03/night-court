@@ -1,0 +1,31 @@
+333:            discovered only after success are denied without changing the completed exit code
+334-
+335-      --allow-network[=<DOMAINS>]
+336-          Consent up front to network asks during --prompt: bare for every host, or =host1,host2
+337-
+338-      --output-schema <JSON|@FILE>
+339-          JSON Schema the answer must satisfy, as inline JSON or @file. Unsupported keywords and
+340-          routes fail before the turn starts. Run `tirion help headless` for the accepted keywords
+341-          and where the result lands.
+342-
+343-  -o, --output-last-message <FILE>
+344-          Write the final assistant message of a `--prompt` run to `FILE`.
+345-          
+346-          Written after the run finishes. A failed write warns on stderr without changing the exit
+347-          code. An empty file means no final answer was produced.
+--
+402:Exit codes:
+403-  0   success
+404-  1   the operation failed
+405-  2   usage error (bad flags or arguments, or a group with no default action)
+406-  3   not found — the session, workspace, skill, provider, server, hook, or config
+407-      key you named does not exist; nothing was attempted
+408-  75  connection lost — the provider was unreachable after retrying; the same
+409-      command is safe to run again
+410-  130 interrupted — a --prompt run received SIGINT (Ctrl+C)
+411-  143 terminated — a --prompt run received SIGTERM, its --timeout expired, or an
+412-      update stopped it
+413-
+414-  tirion doctor additionally exits 1 when any check fails, and 0 when every
+415-  check passes or only warns.
+416-

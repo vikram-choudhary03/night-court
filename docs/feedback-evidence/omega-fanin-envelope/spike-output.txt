@@ -1,0 +1,15 @@
+$ npx tsx spikes/omega/parallel-branch.ts
+[parallel-branch] model mode: mock-functionModel (spike-fast=claude-haiku-5-5, spike-strong=claude-sonnet-5-5)
+  superstep 0 starts [input]
+  superstep 1 starts [prosecutor,defender]
+  superstep 2 starts [judge]
+  superstep 3 starts [final]
+status: succeeded, supersteps: 4, wall time: 462 ms
+  prosecutor: superstep=1 13:26:42.971Z -> 13:26:43.416Z
+  defender: superstep=1 13:26:42.971Z -> 13:26:43.417Z
+prosecutor and defender in the same superstep: true
+their run windows overlap (ran concurrently): true
+two 400 ms calls finished in 462 ms total (serial would be >= 800)
+judge's default join input: {"inputs":[{"id":"run_1ad2760a-fd84-41b1-8cb2-8ef66d5d3d8d","agentId":"prosecutor","sessionId":"session_6e8d8662-655a-4ba0-8f1d-ff4b311bfbb4","traceId":"trace_287f59a5-217a-4f86-b0f5-5a548b9be3ff","content":"The hard-coded password is reachable from production config.","toolResults":[],"learningItems":0,"memoriesWritten":0},{"id":"run_713fcbb8-c214-4188-846f-b30a8e544d96","agentId":"defender","ses
+output: "Judge saw 631 chars containing both briefs: prosecutor=true defender=true"
+(exit 0)
