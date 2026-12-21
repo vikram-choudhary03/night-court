@@ -32,7 +32,7 @@ All data goes to `.omega/spikes/<spike>/` (git-ignored). Captured outputs: `.ome
 | 2   | parallel-branch   | **WORKS**              | Two agents in one superstep, overlapping windows (2 x 400 ms in 462 ms); the join step gets both.                                                                               |
 | 3   | handoff           | **WORKS**              | `omega_handoff` routes clerk to security-judge (`handoffChain`); `maxHandoffs: 0` surfaces it instead. Mock only.                                                               |
 | 4   | memory            | **PARTIAL**            | Writes, links, tenancy and secret guard work. Recall is keyword-only (no semantic similarity by default), and quarantine needs a metadata shape the docstring doesn't describe. |
-| 5   | shell-worker      | **WORKS**              | Runner and supervisor both run the command with a 900000 ms timeout, task on stdin, host env hidden, key passed explicitly.                                                     |
+| 5   | shell-worker      | **WORKS**              | Runner and supervisor both run the command with a 900000 ms timeout, task on stdin, host-only vars hidden (HOME/PATH/TMPDIR still reach it), key passed explicitly.             |
 | -   | durable scheduler | **EXISTS (code only)** | `DurableRunWorker` and friends are in core. The `omega` CLI is not installed: it's in the separate npm package `@future-agi/omega`.                                             |
 
 ## 1. checkpoint-resume.ts: WORKS
@@ -90,6 +90,9 @@ The retry option worked: step 1 failed once and succeeded on attempt 2.
 - A crash **inside** a step (after its side effect, before the checkpoint) re-runs that step on resume.
   Steps must be idempotent, or use the tool journal (see Durable). The spike passes `journal: false`.
   Without a journal, the runner warns once on the first run of a workflow with tool steps.
+- **No fsync.** The spike's temp file + `renameSync` is atomic against a process crash, but it never
+  fsyncs the file or its directory, so a power loss or OS crash can lose the newest checkpoint. The real
+  store (P5) must write, fsync, close, rename, then fsync the directory.
 - Validate the saved checkpoint when you read it back: the spike uses a zod schema (`z.json()` for `state`).
 - `workflow.step.started` fires once per step, not per retry attempt. Retries show up as `workflow.step.retrying`.
 
@@ -196,8 +199,9 @@ $ npx tsx spikes/omega/memory.ts
 - **Quarantine works, but only with the right shape.** `memoryQuarantineVerdict()` returns the verdict
   itself, and its docstring says "the metadata block to merge into a record". Merged at the top level, it is
   silently ignored: the record is recalled. It has to be nested as
-  `metadata: { [MEMORY_QUARANTINE_METADATA_KEY]: verdict }`. Stores don't cap importance; the writer must
-  call `clampQuarantinedImportance`. Release goes through the human promotion queue
+  `metadata: { [MEMORY_QUARANTINE_METADATA_KEY]: verdict }`. The spike always passes importance through
+  `clampQuarantinedImportance`; whether stores cap an unclamped quarantined record is **untested**, so
+  always clamp. Release goes through the human promotion queue
   (`omega-memory-promotion/v1`), which this spike didn't exercise.
 
 **Gotchas:**
@@ -224,7 +228,11 @@ $ npx tsx spikes/omega/memory.ts
 - `SubagentRunResult = { status: "succeeded" | "failed" | "timed_out" | "cancelled", exitCode, stdout, stderr, timedOut, timeoutMs, durationMs, evidence, ... }`.
 
 There is **no `inheritEnv` on the profile or the runner**. It's a field of the sandbox policy
-(`LocalSandbox`/`DockerSandbox`), and `false` is already its default.
+(`LocalSandbox`/`DockerSandbox`). The spike always sets `inheritEnv: false` explicitly; the default is
+**untested** (the type docs say `false`), so production code must set it explicitly too.
+
+The worker env is not empty: `HOME`, `PATH`, `TEMP`, `TMP`, `TMPDIR` and `_OMEGA_SBX_REAP_ID` still reach
+it (see the env names below). Only variables the parent does not pass explicitly are hidden.
 
 ```text
 $ npx tsx spikes/omega/shell-worker.ts
@@ -233,6 +241,7 @@ A. runner.run, LocalSandbox without timeoutMs: status=succeeded exitCode=0 effec
   sees SPIKE_EXPLICIT=true SPIKE_HOST_ONLY=false ANTHROPIC_API_KEY=false (key set in parent: false)
   env names visible: HOME, PATH, SPIKE_EXPLICIT, TEMP, TMP, TMPDIR, _OMEGA_SBX_REAP_ID
 C. supervisor.start -> session subagent_session_... status=running budget.maxDurationMs=900000
+   (this is the supervisor budget, not the result's effective timeoutMs, which run C does not print)
    supervisor.wait -> status=succeeded
 D. timeout probe (timeoutMs=1500, worker sleeps 10 s): status=timed_out timedOut=true after 1513 ms
 
@@ -247,7 +256,7 @@ is in no file.)
 **Gotchas:**
 
 - The timeout is the smaller of the command's and the sandbox policy's `timeoutMs`, and 30 s when neither
-  is set. Set `timeoutMs` on the run input or profile, and on the sandbox policy if it has one.
+  is set (the 30 s fallback is from the type docs; the spike doesn't test it). Set `timeoutMs` on the run input or profile, and on the sandbox policy if it has one.
 - `SubagentSupervisor` adds `OMEGA_SUBAGENT_DEPTH` to the worker's env. `maxDepth` defaults to 3 and
   `maxConcurrent` to 20.
 - `LocalSandbox` confines only the file tools and cwd, not the spawned process, which can read the whole
@@ -258,13 +267,14 @@ is in no file.)
 - **No `omega` bin** in `node_modules/.bin`. The CLI (`omega durable-task due-run`, `omega worker`, used by
   recipe 41) ships in the separate npm package `@future-agi/omega` (`npm view @future-agi/omega@1.9.0 bin`
   shows `{ omega: 'omega-launch.cjs' }`). We have **not** installed it. `@future-agi/omega-cli` does not exist (404).
-- In code (checked at runtime with `typeof` on the core exports, all `function`):
+- In code (read from the installed 1.9.0 `.d.ts` files; **no spike runs these**):
   - `new DurableRunWorker({ controller, workerId?, pollIntervalMs?, idleTimeoutMs?, maxRuns?, recoverStaleAfterMs?, retry?, metadata? })` with `runOnce()` and `run(): Promise<DurableRunWorkerResult>` (`stoppedReason: "idle" | "idle-timeout" | "max-runs"`).
   - `new DurableRunController({ runtime, store?, trace?, leaseStore?, retry?, ... })` with `submit(agent: AgentSpec, input: RunInput, options?)`, `dispatchNext(options?)` and `cancel(id, ...)`.
   - Stores: `InMemoryDurableRunStore`, `FileDurableRunStore(filePath)`, `SqliteDurableRunStore`.
   - Scheduling: `planOmegaDurableTaskSchedule`, `runDueOmegaDurableTaskSchedules({ schedules, queue, now?, force? })`,
     `DurableRunDueTaskScheduler`, `omegaDurableTaskScheduleDueState`. Cadences: `daily`, `hourly`, `weekly`, `interval`, `manual`.
-- **The durable run queue holds agent runs (`AgentSpec` + `RunInput`), not workflows.** To run our
+- **Per the type signatures, the durable run queue holds agent runs (`AgentSpec` + `RunInput`), not
+  workflows** (not run; to be confirmed in the Wave 4 scheduler timebox). To run our
   multi-step workflow nightly, either the queued agent starts the workflow, or we schedule ourselves and use
   `AgentWorkflowRunner` with our checkpoint files or `FileWorkflowRunStore`.
 - Tool journal: `RuntimeJournalOptions = { store, runId, epochId? }` (`store` is typed `any`; pass
