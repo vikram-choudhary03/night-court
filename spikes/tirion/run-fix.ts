@@ -260,6 +260,10 @@ function run(
       if (timer) clearTimeout(timer);
       done({ code, signal, stdout, stderr, ms: Math.round(performance.now() - started) });
     });
+    // A child that exits before reading its input (git) closes the pipe; that EPIPE is not a failure.
+    child.stdin.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code !== 'EPIPE') fail(err);
+    });
     child.stdin.end(opts.stdin ?? '');
   });
 }
