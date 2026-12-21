@@ -22,6 +22,7 @@
     "@future-agi/omega-core": "1.9.0",
     "@future-agi/omega-memory": "1.9.0",
     "@future-agi/omega-sdk": "1.9.0",
+    "@json-render/tui": "0.24.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

@@ -1,0 +1,109 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`live view at 80x24 > renders a case under argument with the resume notice 1`] = `
+"NIGHT COURT  |  run 0:15:21  |  case 4/5  |  cost 260.6k tok $1.07
+Resumed at case #4, step argue
+╭ Docket ───────────────────────────────────╮╭ case-4 ─────────────────────────╮
+│Case   Rule         Status      Verdict    ││python:S4423 - step argue        │
+│case-1 python:S4790 needs_human SAFE       ││                                 │
+│case-2 python:S5332 fixed       EXPLOITABLE││No arguments yet.                │
+│case-3 python:S2245 fixed       EXPLOITABLE││                                 │
+│case-4 python:S4423 in_progress -          ││                                 │
+│case-5 python:S5332 open        -          ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+╰───────────────────────────────────────────╯╰─────────────────────────────────╯
+Progress 3/5 cases                       Cases/hour 11.7
+███████████████████████▍░░░░░░░░░░░░░░░      █▅▂
+                                             ████▆▅▄▃▂▂▁ █▇▆▆▅▅▄▃▃▃▂▂▂▁▁▁▅▄▄▄▃▃▃
+                                             ███████████████████████████████████"
+`;
+
+exports[`live view at 80x24 > renders the adjournment when the court went quiet mid-run 1`] = `
+"NIGHT COURT  |  run 0:16:54  |  case 4/5  |  cost 284.4k tok $1.16
+Court adjourned (process stopped)
+╭ Docket ───────────────────────────────────╮╭ case-4 ─────────────────────────╮
+│Case   Rule         Status      Verdict    ││python:S4423 - step judge -      │
+│case-1 python:S4790 needs_human SAFE       ││UNSURE (52%)                     │
+│case-2 python:S5332 fixed       EXPLOITABLE││                                 │
+│case-3 python:S2245 fixed       EXPLOITABLE││• Prosecutor: The context        │
+│case-4 python:S4423 hung_jury   UNSURE     ││  accepts TLS 1.0 when the       │
+│case-5 python:S5332 open        -          ││  server offers it; a downgrade  │
+│                                           ││  is possible.                   │
+│                                           ││• Defender: Only old Twitch edge │
+│                                           ││  servers hit this path, and     │
+│                                           ││  they are gone; the branch is   │
+│                                           ││  dead code.                     │
+│                                           ││• Judge: Cannot tell if the      │
+│                                           ││  legacy path is reachable.      │
+│                                           ││  Asking for more evidence once. │
+│                                           ││• Judge: Still unsure after more │
+│                                           ││  evidence: sent to a human      │
+╰───────────────────────────────────────────╯╰─────────────────────────────────╯
+Progress 4/5 cases                       Cases/hour 14.2
+███████████████████████████████▎░░░░░░░     █▄▁
+                                            ███▇▅▄▃▂▁▁ ▇▆▅▅▄▃▃▂▂▂▁▁▁  ▄▃▃▃▂▂▂▁▄▄
+                                            ████████████████████████████████████"
+`;
+
+exports[`live view at 80x24 > renders the empty screen while waiting for events 1`] = `
+"NIGHT COURT  |  run 0:00:00  |  case 0/0  |  cost 0 tok
+Waiting for court events...
+╭ Docket ───────────────────────────────────╮╭ Current case ───────────────────╮
+│Case   Rule         Status      Verdict    ││Waiting for the first case...    │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+╰───────────────────────────────────────────╯╰─────────────────────────────────╯
+Progress 0/0 cases                       Cases/hour 0
+░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+
+"
+`;
+
+exports[`live view at 80x24 > renders the finished fixture run 1`] = `
+"NIGHT COURT  |  run 0:18:59  |  case 5/5  |  cost 337.1k tok $1.36
+Court adjourned: 2 fixed, 2 held for a human, 1 hung jury
+╭ Docket ───────────────────────────────────╮╭ case-5 ─────────────────────────╮
+│Case   Rule         Status      Verdict    ││python:S5332 - step judge - SAFE │
+│case-1 python:S4790 needs_human SAFE       ││(95%)                            │
+│case-2 python:S5332 fixed       EXPLOITABLE││                                 │
+│case-3 python:S2245 fixed       EXPLOITABLE││• Prosecutor: Plain HTTP         │
+│case-4 python:S4423 hung_jury   UNSURE     ││  request; Sonar marks it as a   │
+│case-5 python:S5332 needs_human SAFE       ││  hotspot.                       │
+│                                           ││• Defender: It targets 127.0.0.1 │
+│                                           ││  inside the test server         │
+│                                           ││  fixture; nothing leaves the    │
+│                                           ││  machine.                       │
+│                                           ││• Judge: Localhost HTTP in test  │
+│                                           ││  code. Held for a human to      │
+│                                           ││  accept.                        │
+│                                           ││                                 │
+│                                           ││                                 │
+│                                           ││                                 │
+╰───────────────────────────────────────────╯╰─────────────────────────────────╯
+Progress 5/5 cases                       Cases/hour 15.8
+███████████████████████████████████████     █▄▁      ▁
+                                            ███▇▅▄▃▂▁██▇▆▅▅▄▃▃▂▂▂▁▁▅▄▄▄▃▃▃▆▅▅▅▄▇
+                                            ████████████████████████████████████"
+`;
