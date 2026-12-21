@@ -1,0 +1,122 @@
+import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { createTestTui } from '@json-render/tui';
+import { describe, expect, it } from 'vitest';
+import { parseCourtEventLine, type CourtEvent } from '../contracts/index.js';
+import { SCREEN_COLUMNS, SCREEN_ROWS, isQuitKey, renderScreen, startTerminalView } from './app.js';
+import { FIXTURE_EVENTS_PATH } from './source.js';
+import { buildSpec } from './spec.js';
+import { initialViewState, markAdjourned, reduceCourtEvent, type ViewState } from './state.js';
+
+const events: CourtEvent[] = readFileSync(FIXTURE_EVENTS_PATH, 'utf8')
+  .split('\n')
+  .map(parseCourtEventLine)
+  .filter((event): event is CourtEvent => event !== undefined);
+
+function upTo(predicate: (event: CourtEvent) => boolean): ViewState {
+  const end = events.findIndex(predicate);
+  if (end < 0) throw new Error('fixture lacks the event this test needs');
+  return events.slice(0, end + 1).reduce(reduceCourtEvent, initialViewState);
+}
+
+function screenText(state: ViewState): string {
+  return renderScreen(state).join('\n');
+}
+
+describe('live view at 80x24', () => {
+  it('renders the empty screen while waiting for events', () => {
+    expect(screenText(initialViewState)).toMatchSnapshot();
+  });
+
+  it('renders a case under argument with the resume notice', () => {
+    const resumed = upTo((event) => event.type === 'step.resumed');
+    const text = screenText(resumed);
+    expect(text).toContain('Resumed at case #4, step argue');
+    expect(text).toMatchSnapshot();
+  });
+
+  it('renders the crash notice', () => {
+    const crashed = upTo((event) => event.type === 'run.crashed_detected');
+    expect(screenText(crashed)).toContain('Crash detected: court process exited during case-4');
+  });
+
+  it('renders the adjournment when the court went quiet mid-run', () => {
+    const quiet = markAdjourned(upTo((event) => event.type === 'hung_jury'));
+    const text = screenText(quiet);
+    expect(text).toContain('Court adjourned (process stopped)');
+    expect(text).toMatchSnapshot();
+  });
+
+  it('renders the finished fixture run', () => {
+    const done = events.reduce(reduceCourtEvent, initialViewState);
+    const lines = renderScreen(done);
+    expect(lines.length).toBeLessThanOrEqual(SCREEN_ROWS);
+    expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(SCREEN_COLUMNS);
+    expect(lines[0]).toContain('case 5/5');
+    expect(lines.join('\n')).toMatchSnapshot();
+  });
+
+  it('updates a running session when a new spec is set', () => {
+    const tui = createTestTui({ spec: buildSpec(initialViewState) });
+    tui.settle();
+    expect(tui.find('Waiting for court events')).not.toBeNull();
+    const opened = upTo((event) => event.type === 'case.opened');
+    tui.session.dispatch({ type: 'spec.set', spec: buildSpec(opened) });
+    expect(tui.find('python:S4790')).not.toBeNull();
+  });
+});
+
+describe('isQuitKey', () => {
+  it('quits on q, Q and Esc only', () => {
+    expect(isQuitKey({ text: 'q', name: 'char' })).toBe(true);
+    expect(isQuitKey({ text: 'Q', name: 'char' })).toBe(true);
+    expect(isQuitKey({ text: '', name: 'escape' })).toBe(true);
+    expect(isQuitKey({ text: 'x', name: 'char' })).toBe(false);
+  });
+});
+
+/** A stdin stand-in: not a TTY, so no raw mode; keys arrive as `data`. */
+class FakeInput extends EventEmitter {
+  readonly isTTY = false;
+  resume(): this {
+    return this;
+  }
+  pause(): this {
+    return this;
+  }
+}
+
+describe('startTerminalView', () => {
+  function start(): {
+    host: ReturnType<typeof startTerminalView>;
+    input: FakeInput;
+    written: string[];
+  } {
+    const input = new FakeInput();
+    const written: string[] = [];
+    const output = {
+      isTTY: true,
+      columns: SCREEN_COLUMNS,
+      rows: SCREEN_ROWS,
+      write: (bytes: Uint8Array | string) =>
+        written.push(typeof bytes === 'string' ? bytes : Buffer.from(bytes).toString('utf8')),
+    };
+    return { host: startTerminalView({ input, output }), input, written };
+  }
+
+  it('draws states and quits on q', async () => {
+    const { host, input, written } = start();
+    host.show(upTo((event) => event.type === 'case.opened'));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(written.join('')).toContain('python:S4790');
+    input.emit('data', Buffer.from('x'));
+    input.emit('data', Buffer.from('q'));
+    await expect(host.done()).resolves.toBe(0);
+  });
+
+  it('stops on request', async () => {
+    const { host } = start();
+    host.stop();
+    await expect(host.done()).resolves.toBe(0);
+  });
+});
