@@ -24,7 +24,7 @@ export default tseslint.config(
     rules: { 'no-console': 'off' },
   },
   {
-    // Spikes are throwaway CLI experiments outside src/; they report to the terminal.
+    // Spike scripts are throwaway CLI programs that print their evidence.
     files: ['spikes/**/*.ts'],
     rules: { 'no-console': 'off' },
   },

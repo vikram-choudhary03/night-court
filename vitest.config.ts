@@ -8,8 +8,9 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov'],
       reportsDirectory: 'coverage',
-      include: ['src/**/*.ts', 'spikes/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'spikes/**/*.test.ts'],
+      // spikes/ is throwaway evidence, not product code: tested but not counted in coverage.
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.test.ts'],
       thresholds: {
         lines: 80,
         functions: 80,
