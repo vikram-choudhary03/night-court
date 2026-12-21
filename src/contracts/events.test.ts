@@ -36,9 +36,19 @@ describe('CourtEventSchema', () => {
 
   it('has all 15 event types', () => {
     expect(COURT_EVENT_TYPES).toHaveLength(15);
+    const costData = { model: 'claude-haiku-5-5', inputTokens: 10, outputTokens: 2 };
     for (const type of COURT_EVENT_TYPES) {
-      expect(CourtEventSchema.safeParse({ ...validEvent, type }).success).toBe(true);
+      const data = type === 'cost' ? costData : validEvent.data;
+      expect(CourtEventSchema.safeParse({ ...validEvent, type, data }).success).toBe(true);
     }
+  });
+
+  it('rejects a cost event without valid token data', () => {
+    expect(CourtEventSchema.safeParse({ ...validEvent, type: 'cost' }).success).toBe(false);
+    const badCost = { model: 'm', inputTokens: -1, outputTokens: 0 };
+    expect(CourtEventSchema.safeParse({ ...validEvent, type: 'cost', data: badCost }).success).toBe(
+      false,
+    );
   });
 
   it.each([
@@ -78,6 +88,7 @@ describe('CheckpointSchema', () => {
     runId: 'run-1',
     caseId: 'case-17',
     nextStep: 'judge',
+    attempt: 1,
     completedSteps: ['intake', 'investigate', 'argue'],
     state: { tirionSessionId: null },
     savedAt: '2026-12-21T23:41:00Z',
@@ -91,5 +102,11 @@ describe('CheckpointSchema', () => {
     expect(CheckpointSchema.safeParse({ ...checkpoint, nextStep: 'appeal' }).success).toBe(false);
     const { state: _s, ...noState } = checkpoint;
     expect(CheckpointSchema.safeParse(noState).success).toBe(false);
+  });
+
+  it('requires a positive attempt', () => {
+    expect(CheckpointSchema.safeParse({ ...checkpoint, attempt: 0 }).success).toBe(false);
+    const { attempt: _a, ...noAttempt } = checkpoint;
+    expect(CheckpointSchema.safeParse(noAttempt).success).toBe(false);
   });
 });

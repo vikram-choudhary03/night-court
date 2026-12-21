@@ -36,6 +36,11 @@ describe('CaseFileSchema', () => {
     expect(CaseFileSchema.safeParse({ ...validCaseFile, evidence }).success).toBe(false);
   });
 
+  it('rejects a location whose end is before its start', () => {
+    const flaggedCode = { ...location, startLine: 14, endLine: 10 };
+    expect(CaseFileSchema.safeParse({ ...validCaseFile, flaggedCode }).success).toBe(false);
+  });
+
   it('rejects a flagged location with a zero line', () => {
     const flaggedCode = { ...location, startLine: 0 };
     expect(CaseFileSchema.safeParse({ ...validCaseFile, flaggedCode }).success).toBe(false);
