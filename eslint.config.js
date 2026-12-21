@@ -23,5 +23,10 @@ export default tseslint.config(
     files: ['src/cli/**/*.ts'],
     rules: { 'no-console': 'off' },
   },
+  {
+    // Spikes are throwaway CLI experiments outside src/; they report to the terminal.
+    files: ['spikes/**/*.ts'],
+    rules: { 'no-console': 'off' },
+  },
   prettier,
 );
