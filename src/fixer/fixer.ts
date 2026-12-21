@@ -95,7 +95,7 @@ function positiveInt(raw: string | undefined, fallback: number): number {
 /** Deterministic fake PR number for dry runs: 1000-9999, stable per case + attempt. */
 export function mockPrNumber(caseId: string, attempt: number): number {
   const hex = createHash('sha256').update(`pr:${caseId}:${attempt}`).digest('hex').slice(0, 8);
-  return 1000 + (parseInt(hex, 16) % 9000);
+  return 1000 + (Number.parseInt(hex, 16) % 9000);
 }
 
 export async function fix(input: FixInput, deps: FixerDeps): Promise<FixResult> {

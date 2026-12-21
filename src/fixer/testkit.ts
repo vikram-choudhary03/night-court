@@ -70,10 +70,21 @@ fi
 exit 2
 `;
 
+/** Absolute path of `git`, found once so test helpers never execute a bare PATH-resolved name. */
+const GIT_BIN =
+  (process.env['PATH'] ?? '')
+    .split(':')
+    .map((dir) => join(dir, 'git'))
+    .find((candidate) => dir_has(candidate)) ?? 'git';
+
+function dir_has(candidate: string): boolean {
+  return candidate.startsWith('/') && existsSync(candidate);
+}
+
 export const GIT_ID = ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid'];
 
 export function git(dir: string, ...args: string[]): string {
-  return execFileSync('git', ['-C', dir, ...GIT_ID, ...args], { encoding: 'utf8' }).trim();
+  return execFileSync(GIT_BIN, ['-C', dir, ...GIT_ID, ...args], { encoding: 'utf8' }).trim();
 }
 
 export interface Kit {
@@ -96,7 +107,7 @@ export function makeKit(): Kit {
   const bin = join(root, 'bin');
   const fakeDir = join(root, 'fake');
   for (const d of [repo, bin, fakeDir]) mkdirSync(d, { recursive: true });
-  execFileSync('git', ['init', '-q', '--bare', origin]);
+  execFileSync(GIT_BIN, ['init', '-q', '--bare', origin]);
   git(repo, 'init', '-q', '-b', 'master');
   writeFileSync(join(repo, 'a.py'), 'def f():\n    return 1\n');
   git(repo, 'add', 'a.py');
