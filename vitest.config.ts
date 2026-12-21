@@ -10,7 +10,7 @@ export default defineConfig({
       reportsDirectory: 'coverage',
       // spikes/ is throwaway evidence, not product code: tested but not counted in coverage.
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts'],
+      exclude: ['src/**/*.test.ts', 'src/**/testkit.ts'],
       thresholds: {
         lines: 80,
         functions: 80,

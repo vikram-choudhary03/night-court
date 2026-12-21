@@ -1,0 +1,309 @@
+import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Case, FixAttempt, FixOutcome, Ruling, CourtEvent } from '../contracts/index.js';
+import type { FixerCheckpoint } from './checkpoint.js';
+import { ENV_ALLOWLIST, nodeExec, omegaExec, pickEnv, type Exec } from './exec.js';
+import {
+  commitAll,
+  commitsAhead,
+  ensureBranch,
+  findOpenPr,
+  openPr,
+  repoEnv,
+  type Identity,
+  type PrRef,
+  type Repo,
+} from './git.js';
+import { branchFor, buildResumeText, buildTaskText, prBody, prTitle } from './prompt.js';
+import {
+  buildTirionArgs,
+  classifyExit,
+  parseResult,
+  sessionIdFor,
+  type TirionResult,
+} from './tirion.js';
+
+/** An event for the court log; the caller adds runId and timestamp (e.g. via CourtLogger.log). */
+export type FixerEvent = Pick<CourtEvent, 'type' | 'summary' | 'data'> & {
+  agent: 'fixer';
+  step: 'fix';
+  caseId: string;
+};
+
+export interface FixInput {
+  case: Case;
+  ruling: Ruling;
+  attempt: number;
+  appealEvidence?: string;
+  evidence?: string;
+  ruleDescription?: string;
+}
+
+export interface FixerDeps {
+  /** Fork checkout the fix is made in. */
+  repoDir: string;
+  checkpoint: FixerCheckpoint;
+  /** Court-log sink (cost, fix.pr_opened). Optional so the module runs without disk. */
+  onEvent?: (event: FixerEvent) => void | Promise<void>;
+  /** Environment to read FIX_MAX_REQUESTS, FIX_MODEL, FIXER_MODE and gh credentials from. */
+  env?: NodeJS.ProcessEnv;
+  /** Runs `git` and `gh`; default {@link nodeExec}. */
+  exec?: Exec;
+  /** Runs `tirion` as an Omega shell subagent; default {@link omegaExec}. */
+  tirion?: Exec;
+  /** `mock` fabricates a PR number and touches nothing; default from FIXER_MODE. */
+  mode?: 'real' | 'mock';
+  baseBranch?: string;
+  /** `owner/name`; omit to use the checkout's remote. */
+  ghRepo?: string;
+  model?: string;
+  maxRequests?: number;
+  timeoutSeconds?: number;
+  /** Extra attempts after exit 75 (retry-safe); default 2. */
+  maxRetries?: number;
+  identity?: Identity;
+  /** Extra variables passed explicitly to the tirion worker (nothing else leaks from the host). */
+  tirionEnv?: Record<string, string>;
+}
+
+export type FixPath = 'existing_pr' | 'opened_pr' | 'resumed' | 'new_task' | 'mock';
+
+export interface FixResult extends FixAttempt {
+  path: FixPath;
+  prUrl?: string;
+  /** Exit code of the last tirion run, when one ran. */
+  exitCode?: number | null;
+  /** True when a later `fix` call can pick up where this one stopped (killed or retries used up). */
+  retryable: boolean;
+  warnings: string[];
+  detail?: string;
+}
+
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
+const DEFAULT_IDENTITY: Identity = {
+  name: 'night-court',
+  email: 'night-court@users.noreply.github.com',
+};
+
+function positiveInt(raw: string | undefined, fallback: number): number {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
+/** Deterministic fake PR number for dry runs: 1000-9999, stable per case + attempt. */
+export function mockPrNumber(caseId: string, attempt: number): number {
+  const hex = createHash('sha256').update(`pr:${caseId}:${attempt}`).digest('hex').slice(0, 8);
+  return 1000 + (parseInt(hex, 16) % 9000);
+}
+
+export async function fix(input: FixInput, deps: FixerDeps): Promise<FixResult> {
+  const env = deps.env ?? process.env;
+  const branch = branchFor(input.case.sonarIssueKey);
+  const warnings: string[] = [];
+  const base: FixResult = {
+    attempt: input.attempt,
+    branch,
+    outcome: 'pending',
+    path: 'new_task',
+    retryable: false,
+    warnings,
+  };
+  const emit = async (type: FixerEvent['type'], summary: string, data?: Record<string, unknown>) =>
+    deps.onEvent?.({ agent: 'fixer', step: 'fix', caseId: input.case.id, type, summary, data });
+
+  const mode = deps.mode ?? (env['FIXER_MODE'] === 'mock' ? 'mock' : 'real');
+  if (mode === 'mock') return mockFix(input, deps, base, emit);
+
+  const repo: Repo = {
+    exec: deps.exec ?? nodeExec,
+    dir: deps.repoDir,
+    env: repoEnv(env),
+    identity: deps.identity ?? DEFAULT_IDENTITY,
+    ghRepo: deps.ghRepo,
+  };
+  const baseBranch = deps.baseBranch ?? 'master';
+  const finish = async (
+    outcome: FixOutcome,
+    path: FixPath,
+    extra: Partial<FixResult> = {},
+  ): Promise<FixResult> => {
+    const saved = await deps.checkpoint.load();
+    return { ...base, outcome, path, tirionSessionId: saved.tirionSessionId, ...extra };
+  };
+  const reportPr = async (pr: PrRef, path: FixPath): Promise<FixResult> => {
+    await deps.checkpoint.save({ prNumber: pr.number });
+    await emit('fix.pr_opened', `PR #${pr.number} for ${branch}`, {
+      prNumber: pr.number,
+      prUrl: pr.url,
+      branch,
+      attempt: input.attempt,
+      warnings,
+    });
+    return finish('pr_opened', path, { prNumber: pr.number, prUrl: pr.url });
+  };
+
+  try {
+    // 1. An open PR for the branch: nothing to do.
+    const existing = await findOpenPr(repo, branch);
+    if (existing) return await reportPr(existing, 'existing_pr');
+
+    // 2. Commits on the branch but no PR: open it.
+    const openIt = () =>
+      openPr(repo, baseBranch, branch, prTitle(input.case), prBody(input.case, input.ruling));
+    if ((await commitsAhead(repo, baseBranch, branch)) > 0) {
+      return await reportPr(await openIt(), 'opened_pr');
+    }
+
+    // 3. A saved session: resume it. 4. Otherwise a new task.
+    await ensureBranch(repo, baseBranch, branch);
+    const saved = await deps.checkpoint.load();
+    const sessionId = saved.tirionSessionId ?? sessionIdFor(input.case.id, input.attempt);
+    if (saved.tirionSessionId === undefined)
+      await deps.checkpoint.save({ tirionSessionId: sessionId });
+    const resume = saved.tirionSessionId !== undefined;
+    const path: FixPath = resume ? 'resumed' : 'new_task';
+
+    const run = await runTirion(input, deps, env, { sessionId, resume, warnings, emit });
+    if (run.cls !== 'done') {
+      const killed = run.cls === 'killed' || run.cls === 'retry-safe';
+      return await finish(run.cls === 'incomplete' || killed ? 'incomplete' : 'error', path, {
+        exitCode: run.code,
+        retryable: killed,
+        detail: `tirion exited ${run.code} (${run.cls})`,
+      });
+    }
+
+    await commitAll(repo, prTitle(input.case));
+    if ((await commitsAhead(repo, baseBranch, branch)) === 0) {
+      return await finish('incomplete', path, {
+        exitCode: run.code,
+        detail: 'tirion finished without changing any file',
+      });
+    }
+    const pr = await reportPr(await openIt(), path);
+    return { ...pr, exitCode: run.code };
+  } catch (err) {
+    if (!(err instanceof Error)) throw err;
+    return finish('error', base.path, { detail: err.message });
+  }
+}
+
+interface TirionRun {
+  cls: ReturnType<typeof classifyExit>;
+  code: number | null;
+}
+
+async function runTirion(
+  input: FixInput,
+  deps: FixerDeps,
+  env: NodeJS.ProcessEnv,
+  ctx: {
+    sessionId: string;
+    resume: boolean;
+    warnings: string[];
+    emit: (
+      type: FixerEvent['type'],
+      summary: string,
+      data?: Record<string, unknown>,
+    ) => Promise<unknown>;
+  },
+): Promise<TirionRun> {
+  const exec = deps.tirion ?? omegaExec;
+  const model = deps.model ?? env['FIX_MODEL'] ?? DEFAULT_MODEL;
+  const maxRequests = deps.maxRequests ?? positiveInt(env['FIX_MAX_REQUESTS'], 15);
+  const timeoutSeconds = deps.timeoutSeconds ?? 900;
+  const maxRetries = deps.maxRetries ?? 2;
+  const childEnv = pickEnv(env, ENV_ALLOWLIST, deps.tirionEnv);
+  const workDir = await mkdtemp(join(tmpdir(), 'nc-fixer-'));
+  const resultFile = join(workDir, 'result.json');
+  let resume = ctx.resume;
+  let last: TirionRun = { cls: 'unknown', code: null };
+  try {
+    for (let tries = 0; tries <= maxRetries; tries++) {
+      const args = buildTirionArgs({
+        repoDir: deps.repoDir,
+        resultFile,
+        sessionId: ctx.sessionId,
+        resume,
+        model,
+        maxModelRequests: maxRequests,
+        timeoutSeconds,
+      });
+      const prompt = resume ? buildResumeText(input) : buildTaskText(input);
+      const res = await exec('tirion', args, {
+        cwd: deps.repoDir,
+        env: childEnv,
+        stdin: prompt,
+        timeoutMs: (timeoutSeconds + 60) * 1000,
+      });
+      last = { cls: classifyExit(res.code, res.signal), code: res.code };
+      await recordResult(resultFile, model, ctx);
+      // A resume of a session that was never created: start it under the same id instead.
+      if (last.cls === 'not-found' && resume) {
+        resume = false;
+        continue;
+      }
+      if (last.cls !== 'retry-safe') break;
+      resume = true;
+    }
+    return last;
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+}
+
+async function recordResult(
+  resultFile: string,
+  pinnedModel: string,
+  ctx: Parameters<typeof runTirion>[3],
+): Promise<void> {
+  let raw: string;
+  try {
+    raw = await readFile(resultFile, 'utf8');
+  } catch {
+    return;
+  }
+  await rm(resultFile, { force: true });
+  const result: TirionResult | undefined = parseResult(raw);
+  if (result === undefined) {
+    ctx.warnings.push('tirion result-json did not match the expected schema');
+    return;
+  }
+  const effective = result.effective_model;
+  if (effective && effective !== pinnedModel) {
+    ctx.warnings.push(`model mismatch: pinned ${pinnedModel}, effective ${effective}`);
+  }
+  const turn = result.usage?.turn;
+  if (turn) {
+    await ctx.emit('cost', `tirion turn used ${turn.input_tokens} in / ${turn.output_tokens} out`, {
+      model: effective ?? result.configured_model ?? pinnedModel,
+      inputTokens: turn.input_tokens,
+      outputTokens: turn.output_tokens,
+    });
+  }
+}
+
+async function mockFix(
+  input: FixInput,
+  deps: FixerDeps,
+  base: FixResult,
+  emit: (
+    type: FixerEvent['type'],
+    summary: string,
+    data?: Record<string, unknown>,
+  ) => Promise<unknown>,
+): Promise<FixResult> {
+  const saved = await deps.checkpoint.load();
+  const prNumber = saved.prNumber ?? mockPrNumber(input.case.id, input.attempt);
+  const tirionSessionId = saved.tirionSessionId ?? sessionIdFor(input.case.id, input.attempt);
+  await deps.checkpoint.save({ tirionSessionId, prNumber });
+  await emit('fix.pr_opened', `mock PR #${prNumber} for ${base.branch}`, {
+    prNumber,
+    branch: base.branch,
+    attempt: input.attempt,
+    mock: true,
+  });
+  return { ...base, outcome: 'pr_opened', path: 'mock', prNumber, tirionSessionId };
+}
