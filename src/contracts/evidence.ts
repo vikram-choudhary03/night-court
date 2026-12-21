@@ -1,11 +1,16 @@
 import { z } from 'zod';
 
-export const CodeLocationSchema = z.object({
-  file: z.string().min(1),
-  startLine: z.number().int().positive(),
-  endLine: z.number().int().positive(),
-  snippet: z.string(),
-});
+export const CodeLocationSchema = z
+  .object({
+    file: z.string().min(1),
+    startLine: z.number().int().positive(),
+    endLine: z.number().int().positive(),
+    snippet: z.string(),
+  })
+  .refine((loc) => loc.endLine >= loc.startLine, {
+    message: 'endLine must not be before startLine',
+    path: ['endLine'],
+  });
 export type CodeLocation = z.infer<typeof CodeLocationSchema>;
 
 /** One piece of evidence; arguments cite evidence by `id`. */

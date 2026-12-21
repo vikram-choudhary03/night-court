@@ -36,19 +36,6 @@ export const AgentNameSchema = z.enum([
 ]);
 export type AgentName = z.infer<typeof AgentNameSchema>;
 
-/** One line of runs/<date>/<runId>/events.jsonl. */
-export const CourtEventSchema = z.object({
-  ts: z.iso.datetime({ offset: true }),
-  runId: z.string().min(1),
-  caseId: z.string().min(1).optional(),
-  step: CaseStepSchema.optional(),
-  agent: AgentNameSchema,
-  type: CourtEventTypeSchema,
-  summary: z.string(),
-  data: z.record(z.string(), z.unknown()).optional(),
-});
-export type CourtEvent = z.infer<typeof CourtEventSchema>;
-
 /** Payload of a `cost` event's `data`. */
 export const CostDataSchema = z.object({
   model: z.string().min(1),
@@ -56,6 +43,24 @@ export const CostDataSchema = z.object({
   outputTokens: z.number().int().nonnegative(),
 });
 export type CostData = z.infer<typeof CostDataSchema>;
+
+/** One line of runs/<date>/<runId>/events.jsonl. A `cost` event's `data` must be a CostData. */
+export const CourtEventSchema = z
+  .object({
+    ts: z.iso.datetime({ offset: true }),
+    runId: z.string().min(1),
+    caseId: z.string().min(1).optional(),
+    step: CaseStepSchema.optional(),
+    agent: AgentNameSchema,
+    type: CourtEventTypeSchema,
+    summary: z.string(),
+    data: z.record(z.string(), z.unknown()).optional(),
+  })
+  .refine((event) => event.type !== 'cost' || CostDataSchema.safeParse(event.data).success, {
+    message: 'a cost event needs data { model, inputTokens, outputTokens }',
+    path: ['data'],
+  });
+export type CourtEvent = z.infer<typeof CourtEventSchema>;
 
 /** Parse one JSONL line; returns undefined for blank, truncated or invalid lines. */
 export function parseCourtEventLine(line: string): CourtEvent | undefined {
