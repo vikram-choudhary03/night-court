@@ -23,5 +23,10 @@ export default tseslint.config(
     files: ['src/cli/**/*.ts'],
     rules: { 'no-console': 'off' },
   },
+  {
+    // Spike scripts are throwaway CLI programs that print their evidence.
+    files: ['spikes/**/*.ts'],
+    rules: { 'no-console': 'off' },
+  },
   prettier,
 );
