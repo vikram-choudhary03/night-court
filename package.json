@@ -1,0 +1,40 @@
+{
+  "name": "night-court",
+  "version": "0.1.0",
+  "description": "An overnight team of AI agents that judges SonarQube security issues like court cases.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:cov": "vitest run --coverage",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "court": "tsx src/cli/court.ts",
+    "watch": "tsx src/cli/watch.ts"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "1.9.0",
+    "@future-agi/omega-memory": "1.9.0",
+    "@future-agi/omega-sdk": "1.9.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -13,6 +13,9 @@ dist/
 # Omega
 .omega/
 
+# Local planning notes (not published)
+.plan/
+
 # Logs
 logs/
 *.log

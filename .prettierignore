@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+.omega/
+runs/
+site/
+.plan/
+package-lock.json
+# Verbatim rules text from the PLAYBOOK; markdown formatting would mangle the globs.
+AGENTS.md
