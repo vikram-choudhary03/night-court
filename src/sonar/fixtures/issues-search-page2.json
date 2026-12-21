@@ -1,0 +1,39 @@
+{
+  "total": 3,
+  "p": 2,
+  "ps": 2,
+  "paging": {
+    "pageIndex": 2,
+    "pageSize": 2,
+    "total": 3
+  },
+  "issues": [
+    {
+      "key": "AaKYj7U8f69cmf-_Z1yn",
+      "rule": "githubactions:S8541",
+      "severity": "MAJOR",
+      "component": "vikram-choudhary03_streamlink:.github/workflows/release.yml",
+      "project": "vikram-choudhary03_streamlink",
+      "line": 32,
+      "textRange": {
+        "startLine": 32,
+        "endLine": 32,
+        "startOffset": 10,
+        "endOffset": 16
+      },
+      "status": "OPEN",
+      "issueStatus": "OPEN",
+      "message": "Omitting \"--no-build\" can lead to the execution of setup scripts. Make sure it is safe here.",
+      "tags": ["cwe"],
+      "type": "VULNERABILITY",
+      "impacts": [
+        {
+          "softwareQuality": "SECURITY",
+          "severity": "MEDIUM"
+        }
+      ]
+    }
+  ],
+  "components": [],
+  "facets": []
+}

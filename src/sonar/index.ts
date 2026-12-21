@@ -1,0 +1,16 @@
+export {
+  createSonarClient,
+  issueToCase,
+  caseIdFor,
+  componentPath,
+  SONARCLOUD_URL,
+  DEFAULT_CACHE_ROOT,
+  SONAR_MAX_RESULTS,
+  type AcceptResult,
+  type GateStatus,
+  type MappedIssue,
+  type SearchOptions,
+  type SonarClient,
+  type SonarClientOptions,
+} from './client.js';
+export { SonarApiError, parseRetryAfter, type FetchLike, type SonarEvent } from './http.js';
