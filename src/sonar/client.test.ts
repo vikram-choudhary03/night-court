@@ -479,3 +479,44 @@ describe('issueToCase', () => {
     expect(componentPath(`${PROJECT}:`, PROJECT)).toBe(`${PROJECT}:`);
   });
 });
+
+describe('listPrIssues', () => {
+  it('pages through unresolved PR issues without caching', async () => {
+    const { api, sonar } = client([
+      reply('issues-search-page1.json'),
+      reply('issues-search-page2.json'),
+    ]);
+    const issues = await api.listPrIssues(PROJECT, 7);
+
+    expect(issues).toHaveLength(3);
+    expect(issues.at(-1)).toEqual({
+      key: 'AaKYj7U8f69cmf-_Z1yn',
+      rule: 'githubactions:S8541',
+      severity: 'MEDIUM',
+      file: '.github/workflows/release.yml',
+      line: 32,
+      message: expect.stringContaining('--no-build'),
+    });
+    const [first, second] = sonar.calls;
+    expect(first?.url.searchParams.get('pullRequest')).toBe('7');
+    expect(first?.url.searchParams.get('resolved')).toBe('false');
+    expect(first?.url.searchParams.get('componentKeys')).toBe(PROJECT);
+    expect(second?.url.searchParams.get('p')).toBe('2');
+  });
+
+  it('maps issues without impact or line', async () => {
+    const body = JSON.stringify({
+      paging: { pageIndex: 1, pageSize: 2, total: 1 },
+      issues: [{ key: 'K1', rule: 'x:S1', component: `${PROJECT}:a.py`, message: 'm' }],
+    });
+    const { api } = client([{ body }]);
+    expect(await api.listPrIssues(PROJECT, 1)).toEqual([
+      { key: 'K1', rule: 'x:S1', severity: 'UNKNOWN', file: 'a.py', message: 'm' },
+    ]);
+  });
+
+  it('rejects a bad PR number', async () => {
+    const { api } = client([]);
+    await expect(api.listPrIssues(PROJECT, 0)).rejects.toThrow(RangeError);
+  });
+});
