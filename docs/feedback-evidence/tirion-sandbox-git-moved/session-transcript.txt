@@ -1,0 +1,26 @@
+Tirion 0.5.0.983, Auto mode, shell sandbox mode=best_effort, Linux. Trimmed from the Tirion session
+transcript of 2026-12-21 (tool results quoted verbatim; token masked as in the original).
+
+$ gh auth status 2>&1 | head -5; gh repo fork streamlink/streamlink --clone=true --default-branch-only -- ./streamlink 2>&1 | tail -5
+Exit code: 0
+  ✓ Logged in to github.com account vikram-choudhary03 (keyring)
+ * [new tag]           8.6.3      -> 8.6.3
+Stderr:
+Tirion moved <workspace>/streamlink/.git aside to <workspace>/streamlink/.git-made-by-a-sandboxed-command: a sandboxed command made it where Git takes a repository's location or configuration from.
+
+$ ls -la streamlink/.git
+ls: cannot access 'streamlink/.git': No such file or directory
+$ git -C streamlink status
+fatal: not a git repository (or any of the parent directories): .git
+
+# Restoring it inside the sandbox was refused:
+$ cd streamlink && mv .git-made-by-a-sandboxed-command .git
+{"status":"Denied","error":"shell blocked a write to protected directory \".git\"", ...}
+
+# Workaround: the same mv with sandbox_permissions=require_escalated (approved by Auto's reviewer):
+$ git remote -v
+origin   https://github.com/vikram-choudhary03/streamlink.git (fetch)
+upstream https://github.com/streamlink/streamlink.git (fetch)
+
+The same applies to every later `git commit`, `git worktree add` and `git merge` in this session: each
+needed require_escalated, because the sandbox protects `.git` for writes.

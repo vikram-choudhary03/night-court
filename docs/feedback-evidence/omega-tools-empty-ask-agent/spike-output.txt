@@ -1,0 +1,11 @@
+$ npx tsx spikes/omega/handoff.ts
+[handoff] model mode: mock-functionModel (spike-fast=claude-haiku-5-5, spike-strong=claude-sonnet-5-5)
+run 1 (routed):
+  tools offered to clerk: [ask_agent, ask_agent_result, omega_handoff]
+  final agentId: security-judge
+  content: "security-judge ruling on: Continue this task. Handoff context: Security hotspot needs a security ruling.\n\n"
+  metadata.handoffChain: ["clerk","security-judge"]
+run 2 (maxHandoffs: 0):
+  final agentId: clerk
+  result.handoff: {"toAgentId":"security-judge","reason":"Security hotspot needs a security ruling.","payload":{"caseId":"AZ-0003","rule":"typescript:S5332"}}
+(exit 0)

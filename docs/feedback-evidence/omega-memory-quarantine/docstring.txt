@@ -1,0 +1,12 @@
+node_modules/@future-agi/omega-memory/dist/memory-quarantine.d.ts-54-/** Input to `memoryQuarantineVerdict`: why a record must stay out of recall until reviewed. */
+node_modules/@future-agi/omega-memory/dist/memory-quarantine.d.ts-55-export interface MemoryQuarantineInput {
+node_modules/@future-agi/omega-memory/dist/memory-quarantine.d.ts-56-    /** Why the record is quarantined, recorded on the verdict for the reviewer. */
+node_modules/@future-agi/omega-memory/dist/memory-quarantine.d.ts-57-    readonly reason: string;
+node_modules/@future-agi/omega-memory/dist/memory-quarantine.d.ts-58-    /** Free-text status carried on the verdict (for example the review state). Omitted when undefined. */
+node_modules/@future-agi/omega-memory/dist/memory-quarantine.d.ts-59-    readonly status?: string | undefined;
+node_modules/@future-agi/omega-memory/dist/memory-quarantine.d.ts-60-}
+node_modules/@future-agi/omega-memory/dist/memory-quarantine.d.ts-61-/** The metadata block to merge into a record that must not be recalled yet. */
+node_modules/@future-agi/omega-memory/dist/memory-quarantine.d.ts:62:export declare function memoryQuarantineVerdict(input: MemoryQuarantineInput): MemoryQuarantineVerdict;
+node_modules/@future-agi/omega-memory/dist/memory-quarantine.d.ts-63-/** True when this record is quarantined and therefore outside default recall. */
+node_modules/@future-agi/omega-memory/dist/memory-quarantine.d.ts-64-export declare function isQuarantinedMemoryRecord(record: Pick<MemoryRecord, "metadata">): boolean;
+node_modules/@future-agi/omega-memory/dist/memory-quarantine.d.ts-65-/** Clamp an importance score to the quarantine ceiling. */

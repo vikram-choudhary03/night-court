@@ -8,3 +8,5 @@ site/
 package-lock.json
 # Verbatim rules text from the PLAYBOOK; markdown formatting would mangle the globs.
 AGENTS.md
+# Raw tool output kept verbatim as feedback evidence.
+docs/feedback-evidence/

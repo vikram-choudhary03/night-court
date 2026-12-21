@@ -1,0 +1,7 @@
+node_modules/@future-agi/omega-core/dist/framework.d.ts-173-     * already has, or `"all"` for every registered tool in every run (the spec records `toolAccess: "all"`).
+node_modules/@future-agi/omega-core/dist/framework.d.ts-174-     * Without the key, a run of this agent alone (`runAgent`, an app with one agent) offers every registered
+node_modules/@future-agi/omega-core/dist/framework.d.ts-175-     * tool, and a run next to other agents (an app or workflow run with more than one) offers none. `[]`
+node_modules/@future-agi/omega-core/dist/framework.d.ts:176:     * offers none on every path and refuses any tool call, but keeps its `handoffs` tool and the forge tools.
+node_modules/@future-agi/omega-core/dist/framework.d.ts-177-     */
+node_modules/@future-agi/omega-core/dist/framework.d.ts-178-    readonly tools?: readonly OmegaAgentTool[] | "all";
+node_modules/@future-agi/omega-core/dist/framework.d.ts-179-    /**

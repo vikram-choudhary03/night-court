@@ -1,0 +1,2 @@
+$ curl -s ".../api/measures/component?component=vikram-choudhary03_night-court&pullRequest=1&metricKeys=new_coverage,coverage"
+{"component":{"id":"AaKYv0-OshJW-WC6xmmf","key":"vikram-choudhary03_night-court","name":"night-court","qualifier":"TRK","measures":[],"pullRequest":"1"}}

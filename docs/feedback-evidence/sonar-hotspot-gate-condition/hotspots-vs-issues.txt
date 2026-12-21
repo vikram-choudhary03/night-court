@@ -1,0 +1,4 @@
+$ curl -s "https://sonarcloud.io/api/hotspots/search?projectKey=vikram-choudhary03_streamlink"
+{"paging":{"pageIndex":1,"pageSize":100,"total":0},"hotspots":[],"components":[]}
+$ curl -s ".../api/issues/search?componentKeys=vikram-choudhary03_streamlink&tags=former-hotspot&ps=1" (paging only)
+{'pageIndex': 1, 'pageSize': 1, 'total': 30}

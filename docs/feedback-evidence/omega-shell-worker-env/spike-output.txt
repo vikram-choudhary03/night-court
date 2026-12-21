@@ -1,0 +1,18 @@
+$ npx tsx spikes/omega/shell-worker.ts
+[shell-worker] no model; runner.defaultTimeoutMs=900000
+A. runner.run, LocalSandbox without timeoutMs: status=succeeded exitCode=0 effective timeoutMs=900000
+  task read from stdin: "Judge case AZ-0004 (runner, default sandbox)."
+  sees SPIKE_EXPLICIT=true SPIKE_HOST_ONLY=false ANTHROPIC_API_KEY=false (key set in parent: false)
+  env names visible: HOME, PATH, SPIKE_EXPLICIT, TEMP, TMP, TMPDIR, _OMEGA_SBX_REAP_ID
+B. runner.run, LocalSandbox timeoutMs=900000: status=succeeded exitCode=0 effective timeoutMs=900000
+  task read from stdin: "Judge case AZ-0005 (runner, sandbox 900000)."
+  sees SPIKE_EXPLICIT=true SPIKE_HOST_ONLY=false ANTHROPIC_API_KEY=false (key set in parent: false)
+  env names visible: HOME, PATH, SPIKE_EXPLICIT, TEMP, TMP, TMPDIR, _OMEGA_SBX_REAP_ID
+C. supervisor.start -> session subagent_session_18519c7c-856d-4877-bdd9-bb080e30211c status=running budget.maxDurationMs=900000
+   supervisor.wait -> status=succeeded
+   result: status=succeeded exitCode=0 effective timeoutMs=900000
+  task read from stdin: "Judge case AZ-0006 (supervisor)."
+  sees SPIKE_EXPLICIT=true SPIKE_HOST_ONLY=false ANTHROPIC_API_KEY=false (key set in parent: false)
+  env names visible: HOME, OMEGA_SUBAGENT_DEPTH, PATH, SPIKE_EXPLICIT, TEMP, TMP, TMPDIR, _OMEGA_SBX_REAP_ID
+D. timeout probe (timeoutMs=1500, worker sleeps 10 s): status=timed_out timedOut=true after 1513 ms
+(exit 0)

@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "session_id": "sess_e9210463915afc27",
+  "outcome": {
+    "status": "completed"
+  },
+  "exit_code": 0,
+  "exit_classification": "success",
+  "stop_reason": "end_turn",
+  "configured_model": "claude-sonnet-5-5",
+  "effective_model": "claude-sonnet-5-5",
+  "turn_ids": [
+    "turn-2"
+  ],
+  "tools": {
+    "calls": 6,
+    "successes": 3,
+    "errors": 3,
+    "denials": 0
+  },
+  "permissions": {
+    "mode": "allow-and-record",
+    "auto_approved": 0,
+    "denied": 0
+  },
+  "usage.turn": {
+    "input_tokens": 103250,
+    "output_tokens": 1361,
+    "reasoning_output_tokens": 79,
+    "cached_input_tokens": 91738,
+    "cache_write_input_tokens": 11500,
+    "cache_write_1h_input_tokens": 11500
+  },
+  "_top_level_keys": [
+    "approval_bypass",
+    "configured_model",
+    "effective_model",
+    "effective_restrictions",
+    "exit_classification",
+    "exit_code",
+    "final_text",
+    "model_steps",
+    "outcome",
+    "permissions",
+    "provider",
+    "sandbox_degraded",
+    "schema_version",
+    "session_id",
+    "stop_reason",
+    "tools",
+    "turn_ids",
+    "usage"
+  ]
+}

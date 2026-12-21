@@ -1,0 +1,40 @@
+14-Work:
+15-  command-center  Live and recent sessions across workspaces, and what needs you
+16:  sessions        Past conversations: find one, resume it, export it, remove it
+17-  automations     Your automations: the routine work you hand Tirion
+18-  workspaces      The workspaces tirion has worked in on this machine
+19-  project         Projects and their worktrees across repositories
+20-  repo            What tirion has worked out about this repository
+21-  worktree        Create, list, or remove managed git worktrees
+22-  pr              Work with pull requests
+--
+55-  [PROMPT]
+56-          Open the interactive session and send PROMPT as its first message, exactly as if it had
+57:          been typed into the composer. Setup and a resume picker run first. The prompt goes to the
+58-          session they open.
+59-          
+60-          Quote the prompt so it arrives as one argument. A single word is read as a subcommand. Put
+61:          `--` before a prompt that begins with a hyphen or follows --resume without an ID.
+62-          
+63-          For a run without the terminal UI, use --prompt.
+64-
+65-Options:
+66-  -V, --version
+67-          Print the tirion version and exit
+--
+127-          stops them.
+128-          
+129:          Accepted by the interactive session, `sessions resume`, `sessions fork`, `--prompt`,
+130-          `acp`, and `doctor`.
+131-
+132-      --access <ACCESS>
+133-          Access for this run: manual, workspace, auto, or full; Full requires
+134-          permissions.full_access_available. Mode and configured permission rules remain independent
+135-          
+--
+151-          its sessions in its own process, as `--in-process` does.
+152-          
+153:          An interactive session keeps its starting level unless it is `external`. A later resume
+154-          uses that level unless the new launch names its own. A `--prompt` session does not keep
+155-          its starting level.
+156-          

@@ -1,0 +1,16 @@
+$ npx tsx spikes/omega/memory.ts
+[memory] no model needed; store: <workspace>/nc-spike-omega/.omega/spikes/memory/court.json
+1. recall (shared words):
+   mem_1c8441bb-b… score=15.300 "Hard-coded passwords in config files are true positives when"
+   mem_8fcbc068-d… score=8.800 "Hard-coded passwords in config files are false positives bec"
+   mem_677c512a-f… score=7.800 "Clear-text HTTP to localhost in tests is a false positive."
+   recall (paraphrase, no shared words): 0 result(s)
+2. link: kind=contradicts weight=0.7; listLinks() -> 1 link(s), contradicts=1
+3. quarantine [verdict merged at top level]: stored=true isQuarantined=false importance=0.2; default recall includes it=true; includeQuarantined recall includes it=true
+3. quarantine [verdict under omegaQuarantine key]: stored=true isQuarantined=true importance=0.2; default recall includes it=false; includeQuarantined recall includes it=true
+4. tenancy (single-org store, the default): list as acme -> 5 records (sees globex=false); list with no identity (admin) -> 6; acme deletes globex record -> false; globex deletes its own -> true
+   multi-tenant store: list() with no identity -> MemoryIdentityRequiredError
+   multi-tenant store: put without orgId -> MemoryScopeError
+5. secret guard: token-shaped write refused -> MemoryWriteBlockedError blockedBy=[secret.github-token]
+   PII write stored as: "Escalate to the clerk at [REDACTED:pii.email]."
+(exit 0)
