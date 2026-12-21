@@ -14,6 +14,19 @@ import {
   type SonarEvent,
 } from './index.js';
 import { SonarIssueSchema } from './schemas.js';
+import { stripTrailingSlashes } from './client.js';
+
+describe('stripTrailingSlashes', () => {
+  it.each([
+    ['https://sonarcloud.io', 'https://sonarcloud.io'],
+    ['https://sonarcloud.io/', 'https://sonarcloud.io'],
+    ['https://sonarcloud.io///', 'https://sonarcloud.io'],
+    ['///', ''],
+    ['', ''],
+  ])('turns %j into %j', (input, expected) => {
+    expect(stripTrailingSlashes(input)).toBe(expected);
+  });
+});
 
 /** A value that is obviously not a real credential. */
 const TEST_TOKEN = 'test-token-not-real';

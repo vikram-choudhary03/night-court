@@ -60,6 +60,13 @@ export interface SonarClient {
   acceptIssue(issueKey: string, comment: string): Promise<AcceptResult>;
 }
 
+/** Removes trailing `/` characters without a regex (Sonar typescript:S8786, backtracking). */
+export function stripTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') end--;
+  return url.slice(0, end);
+}
+
 export function createSonarClient(options: SonarClientOptions = {}): SonarClient {
   const now = options.now ?? Date.now;
   const onEvent = options.onEvent ?? (() => undefined);
@@ -72,7 +79,7 @@ export function createSonarClient(options: SonarClientOptions = {}): SonarClient
   const cacheRoot = options.cacheRoot ?? DEFAULT_CACHE_ROOT;
 
   const http = new SonarHttp({
-    baseUrl: (options.baseUrl ?? SONARCLOUD_URL).replace(/\/+$/, ''),
+    baseUrl: stripTrailingSlashes(options.baseUrl ?? SONARCLOUD_URL),
     token: token === undefined || token === '' ? undefined : token,
     fetch: options.fetch ?? ((url, init) => fetch(url, init)),
     now,
