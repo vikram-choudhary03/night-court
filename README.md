@@ -48,9 +48,14 @@ npm run pull-the-plug -- --delay 0           # no mock delay: kills land inside 
 For each seed it starts `npm run court -- --new --mock-models` in a temporary directory, sends
 `SIGKILL` to the whole process group at a seeded random moment, restarts it with
 `npm run court -- --mock-models`, and checks that the night finishes, that no step is completed
-twice, that no branch gets a second pull request or merge, and that everything an unkilled run does
-happened exactly as there. It prints a table and exits 1 if any seed fails (the failed run's files
-are kept). "Mid-run" counts the kills that stopped an unfinished run.
+twice, that no branch gets a second pull request or merge, and that the court log tells the same
+story as an unkilled run's.
+
+The court log drops repeated events, so the mocks also write every call they receive to a log of
+their own. Compared with an unkilled run, a call may be made once more only if it was in flight at
+the kill: the court had not yet saved its result. A kill that misses the run is retried at another
+moment; a seed that never lands is `NOT PROVEN`. The table is printed and the command exits 1 unless
+every seed passes (a failed run's files are kept).
 
 The mock models, SonarQube and GitHub are fakes, so this proves the court's resume logic, not the
 behaviour of the real services. `NIGHT_COURT_MOCK_DELAY_MS` slows each mocked call down so you can

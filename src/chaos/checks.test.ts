@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { CourtEvent } from '../contracts/index.js';
-import { doubledSteps, duplicatePrs, violations, type RunRecord } from './checks.js';
+import {
+  callViolations,
+  doubledSteps,
+  duplicatePrs,
+  violations,
+  type RunRecord,
+} from './checks.js';
 
 function event(type: CourtEvent['type'], extra: Partial<CourtEvent> = {}): CourtEvent {
   return {
@@ -18,8 +24,9 @@ const prEvent = (pr: number) =>
   event('fix.pr_opened', { caseId: 'c1', step: 'fix', data: { prNumber: pr, branch: 'b' } });
 const clean: RunRecord = {
   events: [completed, prEvent(1), event('run.finished')],
+  calls: [{ op: 'fix', caseId: 'c1', attempt: 1 }],
   github: [
-    { op: 'open', pr: 1, branch: 'b' },
+    { op: 'open', pr: 1, branch: 'b', caseId: 'c1' },
     { op: 'merge', pr: 1 },
   ],
 };
@@ -38,7 +45,7 @@ describe('violations', () => {
   it('sees a second PR for a branch and a second merge', () => {
     const github: RunRecord['github'] = [
       ...clean.github,
-      { op: 'open', pr: 2, branch: 'b' },
+      { op: 'open', pr: 1, branch: 'b', caseId: 'c1' },
       { op: 'merge', pr: 1 },
     ];
     expect(duplicatePrs({ events: [], github })).toEqual(['b', 'merge of #1']);
@@ -47,8 +54,23 @@ describe('violations', () => {
     ]);
   });
 
+  it('lets only a call in flight at the kill happen once more', () => {
+    const fix = { op: 'fix' as const, caseId: 'c1', attempt: 1 };
+    const docket = { op: 'docket' as const };
+    const none = new Set<string>();
+    expect(callViolations([fix, fix], [fix], none)).toEqual([]);
+    expect(callViolations([fix, fix], [fix], new Set(['fix c1 1']))).toEqual([
+      'work repeated: fix c1 1 called 2 times',
+    ]);
+    expect(callViolations([fix, fix, fix], [fix], none)).toHaveLength(1);
+    expect(callViolations([docket], [fix], none)).toEqual([
+      'call never made: fix c1 1',
+      'call not in an unkilled run: docket run',
+    ]);
+  });
+
   it('reports a run that did not finish, lost a step or invented one', () => {
-    const run = { events: [event('appeal', { caseId: 'c1' })], github: [] };
+    const run = { ...clean, events: [event('appeal', { caseId: 'c1' })], github: [] };
     expect(violations(run, clean)).toEqual([
       'run.finished logged 0 times',
       expect.stringContaining('never happened: fix.pr_opened'),

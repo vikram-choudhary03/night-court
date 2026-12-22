@@ -2,7 +2,7 @@
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { pullThePlug, summaryTable } from '../src/chaos/harness.js';
+import { pullThePlug, summaryTable, verdictOf } from '../src/chaos/harness.js';
 import { killAll } from '../src/chaos/process.js';
 
 const ArgsSchema = z.object({
@@ -26,11 +26,10 @@ try {
     repoDir: fileURLToPath(new URL('..', import.meta.url)),
     seeds: Array.from({ length: seeds }, (_, i) => i + 1),
     delayMs: delay,
-    onResult: (r) =>
-      process.stdout.write(`seed ${r.seed}: ${r.problems.length === 0 ? 'PASS' : 'FAIL'}\n`),
+    onResult: (r) => process.stdout.write(`seed ${r.seed}: ${verdictOf(r)}\n`),
   });
   process.stdout.write(`\n${summaryTable(results)}\n`);
-  process.exitCode = results.every((r) => r.problems.length === 0) ? 0 : 1;
+  process.exitCode = results.every((r) => verdictOf(r) === 'PASS') ? 0 : 1;
 } catch (error) {
   process.stderr.write(`pull-the-plug failed: ${error instanceof Error ? error.message : error}\n`);
   process.exitCode = 1;

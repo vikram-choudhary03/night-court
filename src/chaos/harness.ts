@@ -6,13 +6,23 @@ import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { mockGithubLog, readGithubLog, readLatestRun } from '../court/index.js';
+import {
+  mockCallLog,
+  mockGithubLog,
+  mockStoreRoot,
+  readCallLog,
+  readGithubLog,
+  readLatestRun,
+} from '../court/index.js';
 import { findRunDir, readEvents } from '../log/index.js';
 import { violations, type RunRecord } from './checks.js';
 import { courtEnv, startCourt, type CourtProcess } from './process.js';
+import { settledCalls } from './settled.js';
 
 const POLL_MS = 5;
 const RUN_TIMEOUT_MS = 120_000;
+/** Kill points tried for one seed before it is reported as not proven. */
+const MAX_TRIES = 5;
 
 /** mulberry32: a small seeded generator, so a seed always picks the same moment. */
 export function seeded(seed: number): () => number {
@@ -32,8 +42,15 @@ export interface KillPoint {
   readonly extraMs: number;
 }
 
-export function killPoint(seed: number, totalEvents: number, delayMs: number): KillPoint {
+/** The kill point of a seed; `retry` picks its next one after a kill that missed. */
+export function killPoint(
+  seed: number,
+  totalEvents: number,
+  delayMs: number,
+  retry = 0,
+): KillPoint {
   const random = seeded(seed);
+  for (let skip = 0; skip < 2 * retry; skip++) random();
   return {
     afterEvents: 1 + Math.floor(random() * Math.max(1, totalEvents - 1)),
     extraMs: Math.floor(random() * 2 * delayMs),
@@ -47,6 +64,8 @@ export interface SeedResult {
   readonly eventsAtKill: number;
   /** The kill stopped a run that had not finished. */
   readonly midRun: boolean;
+  /** Kill points used, including those that missed. */
+  readonly tries: number;
   readonly problems: readonly string[];
   /** Kept for inspection when the seed failed. */
   readonly dir?: string | undefined;
@@ -58,17 +77,29 @@ export interface HarnessOptions {
   /** Mock delay before and after every external call. */
   readonly delayMs: number;
   readonly onResult?: (result: SeedResult) => void;
+  /** Test seam: runs on the mock directory after the restart, to plant a fault. */
+  readonly afterRestart?: (mockRoot: string) => Promise<void>;
 }
 
-/** The log and mock GitHub of the latest run under `dir`; empty before there is one. */
-export async function readRun(dir: string): Promise<RunRecord> {
+interface Snapshot extends RunRecord {
+  readonly runId: string;
+  /** Where the mocks of this run write. */
+  readonly mockRoot: string;
+}
+
+/** The log and mock records of the latest run under `dir`; empty before there is one. */
+export async function readRun(dir: string): Promise<Snapshot> {
   const runsRoot = join(dir, 'runs');
   const latest = await readLatestRun(runsRoot);
   const runDir = latest && (await findRunDir(runsRoot, latest.runId));
-  if (!latest || !runDir) return { events: [], github: [] };
+  if (!latest || !runDir) return { runId: '', mockRoot: '', events: [], github: [], calls: [] };
+  const mockRoot = join(dir, 'mock', latest.runId);
   return {
+    runId: latest.runId,
+    mockRoot,
     events: await readEvents(runDir),
-    github: await readGithubLog(mockGithubLog(join(dir, 'mock', latest.runId))),
+    github: await readGithubLog(mockGithubLog(mockRoot)),
+    calls: await readCallLog(mockCallLog(mockRoot)),
   };
 }
 
@@ -136,26 +167,44 @@ async function baselineRun(repoDir: string): Promise<RunRecord> {
   }
 }
 
-async function runSeed(
-  { repoDir, delayMs }: HarnessOptions,
-  seed: number,
+/** One kill and restart in a fresh directory. */
+async function attempt(
+  { repoDir, delayMs, afterRestart }: HarnessOptions,
+  point: KillPoint,
   baseline: RunRecord,
-): Promise<SeedResult> {
+): Promise<Omit<SeedResult, 'seed' | 'tries'>> {
   const dir = await newWorkDir();
-  const point = killPoint(seed, baseline.events.length, delayMs);
   const signal = await runAndKill(repoDir, dir, delayMs, point);
-  const atKill = (await readRun(dir)).events;
+  const atKill = await readRun(dir);
+  const settled = atKill.runId
+    ? await settledCalls(mockStoreRoot(atKill.mockRoot), atKill.runId, atKill)
+    : new Set<string>();
   const failed = await runToEnd(repoDir, dir, delayMs, ['--mock-models']);
-  const problems = [...failed, ...violations(await readRun(dir), baseline)];
+  await afterRestart?.((await readRun(dir)).mockRoot);
+  const problems = [...failed, ...violations(await readRun(dir), baseline, settled)];
   if (problems.length === 0) await rm(dir, { recursive: true, force: true });
   return {
-    seed,
     point,
-    eventsAtKill: atKill.length,
-    midRun: signal === 'SIGKILL' && !atKill.some((e) => e.type === 'run.finished'),
+    eventsAtKill: atKill.events.length,
+    midRun: signal === 'SIGKILL' && !atKill.events.some((e) => e.type === 'run.finished'),
     problems,
     ...(problems.length === 0 ? {} : { dir }),
   };
+}
+
+/** Tries kill points until one lands mid-run or something breaks. */
+async function runSeed(
+  options: HarnessOptions,
+  seed: number,
+  baseline: RunRecord,
+): Promise<SeedResult> {
+  for (let tries = 1; ; tries++) {
+    const point = killPoint(seed, baseline.events.length, options.delayMs, tries - 1);
+    const result = await attempt(options, point, baseline);
+    if (result.midRun || result.problems.length > 0 || tries === MAX_TRIES) {
+      return { seed, tries, ...result };
+    }
+  }
 }
 
 /** Runs the seeds one after another. */
@@ -170,16 +219,23 @@ export async function pullThePlug(options: HarnessOptions): Promise<SeedResult[]
   return results;
 }
 
+/** A seed whose kills all missed proves nothing, however clean the run was. */
+export function verdictOf(result: SeedResult): 'PASS' | 'FAIL' | 'NOT PROVEN' {
+  if (result.problems.length > 0) return 'FAIL';
+  return result.midRun ? 'PASS' : 'NOT PROVEN';
+}
+
 /** The summary table and the verdict line. */
 export function summaryTable(results: readonly SeedResult[]): string {
   const rows = [
-    ['seed', 'kill after', 'events at kill', 'mid-run', 'result'],
+    ['seed', 'kill after', 'events at kill', 'tries', 'mid-run', 'result'],
     ...results.map((r) => [
       String(r.seed),
       `event ${r.point.afterEvents} +${r.point.extraMs}ms`,
       String(r.eventsAtKill),
+      String(r.tries),
       r.midRun ? 'yes' : 'no',
-      r.problems.length === 0 ? 'PASS' : 'FAIL',
+      verdictOf(r),
     ]),
   ];
   const widths = rows[0]?.map((_, i) => Math.max(...rows.map((row) => row[i]?.length ?? 0))) ?? [];
@@ -192,7 +248,7 @@ export function summaryTable(results: readonly SeedResult[]): string {
   const details = results.flatMap((r) =>
     r.problems.map((problem) => `seed ${r.seed}: ${problem} (files: ${r.dir})`),
   );
-  const passed = results.filter((r) => r.problems.length === 0).length;
+  const passed = results.filter((r) => verdictOf(r) === 'PASS').length;
   const midRun = results.filter((r) => r.midRun).length;
   const verdict = `${passed}/${results.length} seeds passed; ${midRun}/${results.length} kills landed mid-run`;
   return [...table, ...details, '', verdict].join('\n');

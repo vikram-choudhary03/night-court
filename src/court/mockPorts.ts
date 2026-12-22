@@ -10,6 +10,7 @@ import type { Case } from '../contracts/index.js';
 import { createModel, mockModelConfig, type MockScript } from '../models/index.js';
 import { PrecedentMemory } from '../precedents/index.js';
 import { createFixPort } from './fixPort.js';
+import { recordCalls } from './mockCalls.js';
 import { appendGithubLog, readGithubLog } from './mockGithub.js';
 import type { CourtPorts } from './types.js';
 
@@ -113,14 +114,17 @@ function mockVerifier(githubLog: string): CourtPorts['verifier'] {
   };
 }
 
-/** Notes each new pull request the fixer reports, under its branch. */
+/**
+ * Opens the fixer's pull request on the mock GitHub. As the real fixer does, it looks for one on the
+ * branch first; every create is logged, so a court that skips the look shows up as a second PR.
+ */
 function recordingFix(fix: CourtPorts['fix'], githubLog: string): CourtPorts['fix'] {
   return async (input, context) => {
     const attempt = await fix(input, context);
     const { prNumber: pr, branch } = attempt;
     const known = await readGithubLog(githubLog);
-    if (pr !== undefined && !known.some((e) => e.op === 'open' && e.pr === pr)) {
-      await appendGithubLog(githubLog, { op: 'open', pr, branch });
+    if (pr !== undefined && !known.some((e) => e.op === 'open' && e.branch === branch)) {
+      await appendGithubLog(githubLog, { op: 'open', pr, branch, caseId: input.case.id });
     }
     return attempt;
   };
@@ -174,8 +178,10 @@ function delayed(ports: CourtPorts, ms: number): CourtPorts {
   };
 }
 
-/** Where a mock run rooted at `root` keeps what the mock GitHub accepted. */
+/** Where a mock run rooted at `root` keeps its checkpoints and what the mocks were asked to do. */
+export const mockStoreRoot = (root: string): string => join(root, 'store');
 export const mockGithubLog = (root: string): string => join(root, 'github.jsonl');
+export const mockCallLog = (root: string): string => join(root, 'calls.jsonl');
 
 /** Ports of one mock run; everything it writes is under `root`. */
 export async function createMockRunPorts(
@@ -187,7 +193,7 @@ export async function createMockRunPorts(
     await mkdir(dirname(join(repoDir, path)), { recursive: true });
     await writeFile(join(repoDir, path), content);
   }
-  const storeRoot = join(root, 'store');
+  const storeRoot = mockStoreRoot(root);
   const config = mockModelConfig();
   const repo = createRepoReader(repoDir);
   const ports: CourtPorts = {
@@ -206,5 +212,12 @@ export async function createMockRunPorts(
     ),
     verifier: mockVerifier(mockGithubLog(root)),
   };
-  return { ports: delayed(ports, delayMs), storeRoot };
+  const recorded = recordCalls(ports, mockCallLog(root), {
+    ofRule: (rule) => MOCK_DOCKET.find((c) => c.rule === rule)?.id,
+    ofPr: async (pr) =>
+      (await readGithubLog(mockGithubLog(root))).flatMap((e) =>
+        e.op === 'open' && e.pr === pr ? [e.caseId] : [],
+      )[0],
+  });
+  return { ports: delayed(recorded, delayMs), storeRoot };
 }

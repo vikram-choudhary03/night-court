@@ -1,10 +1,11 @@
 /** What must be true of a court run, however often it was killed. */
 import type { CourtEvent } from '../contracts/index.js';
-import { eventKey, isOnceEvent, type GithubEntry } from '../court/index.js';
+import { eventKey, isOnceEvent, type GithubEntry, type MockCall } from '../court/index.js';
 
 export interface RunRecord {
   readonly events: readonly CourtEvent[];
   readonly github: readonly GithubEntry[];
+  readonly calls: readonly MockCall[];
 }
 
 function repeated(keys: readonly string[]): string[] {
@@ -23,32 +24,67 @@ export function doubledSteps(events: readonly CourtEvent[]): string[] {
   );
 }
 
-/** Branches with two pull requests, and pull requests merged twice. */
-export function duplicatePrs({ events, github }: RunRecord): string[] {
-  const opened = [
-    ...github.flatMap((e) => (e.op === 'open' ? [{ branch: e.branch, pr: e.pr }] : [])),
-    ...events
-      .filter((e) => e.type === 'fix.pr_opened')
-      .map((e) => ({ branch: String(e.data?.['branch']), pr: Number(e.data?.['prNumber']) })),
-  ];
-  const branches = new Set(opened.map((o) => `${o.branch}#${o.pr}`));
+/** A second create or merge on the mock GitHub, and two PR numbers for one branch in the log. */
+export function duplicatePrs({ events, github }: Pick<RunRecord, 'events' | 'github'>): string[] {
+  const announced = events
+    .filter((e) => e.type === 'fix.pr_opened')
+    .map((e) => `${String(e.data?.['branch'])}#${Number(e.data?.['prNumber'])}`);
   return [
-    ...repeated([...branches].map((pair) => pair.slice(0, pair.lastIndexOf('#')))),
+    ...repeated(github.flatMap((e) => (e.op === 'open' ? [e.branch] : []))),
     ...repeated(github.flatMap((e) => (e.op === 'merge' ? [`merge of #${e.pr}`] : []))),
+    ...repeated([...new Set(announced)].map((pair) => pair.slice(0, pair.lastIndexOf('#')))),
     ...repeated(
       events.filter((e) => e.type === 'fix.pr_opened').map((e) => `event ${eventKey(e)}`),
     ),
   ];
 }
 
+export const callKey = ({ op, caseId, attempt }: MockCall): string =>
+  [op, caseId ?? 'run', ...(attempt === undefined ? [] : [attempt])].join(' ');
+
+function tally(calls: readonly MockCall[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const key of calls.map(callKey)) counts.set(key, (counts.get(key) ?? 0) + 1);
+  return counts;
+}
+
+/**
+ * External calls measured against an unkilled run. A call may be made once more only if it was in
+ * flight at the kill, that is, not in `settled`: the court had not yet saved what came of it.
+ */
+export function callViolations(
+  calls: readonly MockCall[],
+  baseline: readonly MockCall[],
+  settled: ReadonlySet<string>,
+): string[] {
+  const got = tally(calls);
+  const want = tally(baseline);
+  return [...new Set([...want.keys(), ...got.keys()])].flatMap((key) => {
+    const times = got.get(key) ?? 0;
+    const expected = want.get(key) ?? 0;
+    if (times < expected) return [`call never made: ${key}`];
+    if (expected === 0) return [`call not in an unkilled run: ${key}`];
+    const allowed = settled.has(key) ? expected : expected + 1;
+    return times > allowed ? [`work repeated: ${key} called ${times} times`] : [];
+  });
+}
+
 const happenings = (events: readonly CourtEvent[]): string[] =>
-  events.filter(isOnceEvent).map(eventKey).sort();
+  events
+    .filter(isOnceEvent)
+    .map(eventKey)
+    .sort((a, b) => a.localeCompare(b));
 
 /** Every broken promise of `run`, measured against a run nobody killed. */
-export function violations(run: RunRecord, baseline: RunRecord): string[] {
+export function violations(
+  run: RunRecord,
+  baseline: RunRecord,
+  settled: ReadonlySet<string> = new Set(),
+): string[] {
   const found = [
     ...doubledSteps(run.events).map((key) => `step completed twice: ${key}`),
     ...duplicatePrs(run).map((what) => `duplicate PR: ${what}`),
+    ...callViolations(run.calls, baseline.calls, settled),
   ];
   const finished = run.events.filter((e) => e.type === 'run.finished').length;
   if (finished !== 1) found.push(`run.finished logged ${finished} times`);

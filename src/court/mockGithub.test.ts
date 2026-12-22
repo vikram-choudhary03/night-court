@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { appendGithubLog, readGithubLog } from './mockGithub.js';
-import { createMockRunPorts, mockGithubLog } from './mockPorts.js';
+import { readCallLog } from './mockCalls.js';
+import { createMockRunPorts, mockCallLog, mockGithubLog } from './mockPorts.js';
 
 const scratch = () => mkdtemp(join(tmpdir(), 'nc-gh-'));
 
@@ -33,5 +34,11 @@ describe('mock GitHub', () => {
     await expect(second.ports.verifier.gh.prState(7)).resolves.toBe('merged');
     await expect(second.ports.verifier.gh.prState(8)).resolves.toBe('open');
     await expect(readGithubLog(mockGithubLog(root))).resolves.toHaveLength(1);
+    await expect(readCallLog(mockCallLog(root))).resolves.toEqual([
+      { op: 'mergeSquash' },
+      { op: 'docket' },
+      { op: 'prState' },
+      { op: 'prState' },
+    ]);
   });
 });
