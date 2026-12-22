@@ -18,6 +18,6 @@
     "outDir": "dist",
     "rootDir": "."
   },
-  "include": ["src", "spikes", "vitest.config.ts", "eslint.config.js"],
+  "include": ["src", "scripts", "spikes", "vitest.config.ts", "eslint.config.js"],
   "exclude": ["node_modules", "dist", "coverage"]
 }

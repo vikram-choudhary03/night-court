@@ -100,6 +100,54 @@ export async function commitAll(repo: Repo, message: string): Promise<boolean> {
   return true;
 }
 
+export async function headSha(repo: Repo): Promise<string> {
+  return git(repo, 'rev-parse', 'HEAD');
+}
+
+/**
+ * Puts the checkout on `branch` with everything origin already has, so a later plain push is a
+ * fast-forward. Fails (never overwrites) when the two have diverged.
+ */
+export async function checkoutFromOrigin(repo: Repo, base: string, branch: string): Promise<void> {
+  const ref = `refs/heads/${branch}`;
+  const onOrigin = (await git(repo, 'ls-remote', 'origin', ref)) !== '';
+  if (onOrigin) {
+    await git(repo, 'fetch', '-q', 'origin', ref);
+    if (!(await branchExists(repo, branch))) await git(repo, 'branch', branch, 'FETCH_HEAD');
+  }
+  await ensureBranch(repo, base, branch);
+  if (onOrigin) await git(repo, 'merge', '-q', '--ff-only', 'FETCH_HEAD');
+}
+
+const ATTEMPT_TRAILER = 'Night-Court-Attempt';
+
+/** True when a commit on `branch` (and not on `base`) carries the trailer for this attempt. */
+export async function hasAttemptCommit(
+  repo: Repo,
+  base: string,
+  branch: string,
+  attemptId: string,
+): Promise<boolean> {
+  const format = `--format=%(trailers:key=${ATTEMPT_TRAILER},valueonly)`;
+  const out = await git(repo, 'log', format, `${base}..${branch}`);
+  return out.split('\n').includes(attemptId);
+}
+
+/**
+ * Commits the attempt's work with its trailer. Empty when the worker committed by itself, so the
+ * attempt is still marked as done.
+ */
+export async function commitAttempt(repo: Repo, title: string, attemptId: string): Promise<void> {
+  await git(repo, 'add', '-A');
+  const trailer = `${ATTEMPT_TRAILER}: ${attemptId}`;
+  await git(repo, 'commit', '-q', '--allow-empty', '-m', title, '-m', trailer);
+}
+
+/** A plain (never forced) push; safe to repeat. */
+export async function pushBranch(repo: Repo, branch: string): Promise<void> {
+  await git(repo, 'push', '-u', 'origin', branch);
+}
+
 export interface PrRef {
   number: number;
   url: string;
@@ -152,7 +200,7 @@ export async function openPr(
   title: string,
   body: string,
 ): Promise<PrRef> {
-  await git(repo, 'push', '-u', 'origin', branch);
+  await pushBranch(repo, branch);
   try {
     const url =
       (

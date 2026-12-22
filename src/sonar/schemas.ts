@@ -49,6 +49,17 @@ export const SonarProjectStatusSchema = z.object({
   }),
 });
 
+/** GET api/rules/show. Anonymous SonarQube Cloud answers carry no description fields. */
+export const SonarRuleShowSchema = z.object({
+  rule: z.object({
+    key: z.string().min(1),
+    name: z.string(),
+    htmlDesc: z.string().optional(),
+    mdDesc: z.string().optional(),
+    descriptionSections: z.array(z.object({ content: z.string() })).default([]),
+  }),
+});
+
 /** Body of a Sonar Web API error response, e.g. `{"errors":[{"msg":"..."}]}`. */
 export const SonarErrorBodySchema = z.object({
   errors: z.array(z.object({ msg: z.string() })),

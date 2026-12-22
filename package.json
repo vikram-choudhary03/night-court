@@ -16,13 +16,25 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "court": "tsx src/cli/court.ts",
-    "watch": "tsx src/cli/watch.ts"
+    "watch": "tsx src/cli/watch.ts",
+    "report": "tsx src/cli/report.ts",
+    "sample-case": "tsx scripts/sample-case.ts",
+    "omega-check": "test -n \"$ANTHROPIC_API_KEY\" || { echo 'omega-check: set ANTHROPIC_API_KEY' >&2; exit 1; }; tsx spikes/omega/handoff.ts && tsx spikes/omega/parallel-branch.ts",
+    "notify": "tsx src/cli/notify.ts",
+    "night": "tsx src/cli/night.ts",
+    "docket": "tsx src/cli/docket.ts",
+    "approve": "tsx src/cli/approve.ts",
+    "ratify": "tsx src/cli/ratify.ts",
+    "pull-the-plug": "tsx scripts/pull-the-plug.ts",
+    "mcp": "tsx src/mcp/main.ts"
   },
   "dependencies": {
+    "@future-agi/omega": "1.9.0",
     "@future-agi/omega-core": "1.9.0",
     "@future-agi/omega-memory": "1.9.0",
     "@future-agi/omega-sdk": "1.9.0",
     "@json-render/tui": "0.24.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "zod": "4.6.7"
   },
   "devDependencies": {

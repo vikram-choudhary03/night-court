@@ -3,6 +3,8 @@ export {
   issueToCase,
   caseIdFor,
   componentPath,
+  htmlToText,
+  type SonarRule,
   SONARCLOUD_URL,
   DEFAULT_CACHE_ROOT,
   SONAR_MAX_RESULTS,

@@ -5,6 +5,8 @@ import type { CheckpointStore } from '../store/index.js';
 export interface FixerProgress {
   tirionSessionId?: string;
   prNumber?: number;
+  /** Branch head before an appeal's tirion run, to tell whether the run added a commit. */
+  startHead?: string;
 }
 
 export interface FixerCheckpoint {
@@ -16,6 +18,7 @@ export interface FixerCheckpoint {
 const ProgressSchema = z.object({
   tirionSessionId: z.string().min(1).optional(),
   prNumber: z.number().int().positive().optional(),
+  startHead: z.string().min(1).optional(),
 });
 const StateSchema = z.object({ fixer: z.record(z.string(), ProgressSchema) });
 

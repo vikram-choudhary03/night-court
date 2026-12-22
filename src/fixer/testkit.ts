@@ -17,7 +17,8 @@ import type { FixerDeps, FixerEvent } from './fixer.js';
  * Test helpers: a temp git repo with a bare "origin", plus fake `tirion` and `gh` executables.
  * Nothing here touches a real fork. Fake behaviour is driven by files in `fakeDir`:
  *   tirion-exits  one exit code per line, consumed in order (default 0)
- *   tirion-edit   present: a successful run writes fix.txt
+ *   tirion-edit   present: a successful run writes the file's content to fix.txt
+ *   tirion-commit present: a successful run commits its own edit
  *   tirion-model  effective_model to report (default claude-sonnet-5-5)
  *   pr            present: `gh pr list` reports PR #7 as open
  *   gh-fail       present: every gh call fails
@@ -44,7 +45,8 @@ if [ -s "$D/tirion-exits" ]; then
 fi
 model=claude-sonnet-5-5; [ -f "$D/tirion-model" ] && model=$(cat "$D/tirion-model")
 if [ "$code" = "0" ]; then
-  [ -f "$D/tirion-edit" ] && echo fixed > "$cd_dir/fix.txt"
+  [ -f "$D/tirion-edit" ] && cp "$D/tirion-edit" "$cd_dir/fix.txt"
+  [ -f "$D/tirion-commit" ] && git -C "$cd_dir" add -A && git -C "$cd_dir" -c user.name=t -c user.email=t@example.invalid commit -q -m own
   printf '{"schema_version":1,"session_id":"%s","outcome":{"status":"completed"},"configured_model":"claude-sonnet-5-5","effective_model":"%s","usage":{"turn":{"input_tokens":120,"output_tokens":30}}}' "$sid" "$model" > "$out"
 elif [ "$code" = "143" ] || [ "$code" = "130" ]; then
   printf '{"schema_version":1,"session_id":"%s","outcome":{"status":"cancelled"}}' "$sid" > "$out"

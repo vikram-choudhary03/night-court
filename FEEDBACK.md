@@ -18,6 +18,15 @@ hackathon feedback form.
 Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/omega-core`, `-sdk` and
 `-memory` `1.9.0`; SonarQube Cloud (Free plan, "Sonar way" gate, as of 2026-12-21).
 
+## Top asks
+
+- **Sonar:** say on the PR when a gate condition was skipped (S2); make the SonarQube loop usable on the
+  free plan or say clearly that it is not (S4).
+- **Tirion:** never run on a different model without failing or saying so (T3); do not leave a cloned
+  repository broken (T2); say which part of a held command caused the hold (T9, T10).
+- **Omega:** make quarantine work as documented and give it a reviewed release path (O1, O9); publish
+  cookbook recipes with installable package names (O2).
+
 ## Sonar
 
 ### S1. "Sonar way" still gates on hotspot review after hotspots were migrated to issues
@@ -37,6 +46,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   ```
 - **Repro:** call the three endpoints above on any project analysed after the migration.
 - **Workaround:** none needed; the condition always reads 100%. It is just misleading.
+- **Suggestion:** drop the hotspot condition from "Sonar way" once a project's hotspots are migrated.
 - **Severity:** minor.
 - **Evidence:** [`sonar-hotspot-gate-condition/`](docs/feedback-evidence/sonar-hotspot-gate-condition/)
 
@@ -53,6 +63,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   The gate passes whatever the coverage is, and nothing on the PR says the condition was dropped.
 - **Repro:** import a TypeScript repo with Automatic Analysis, open a PR, read the gate and measures.
 - **Workaround:** analysis in CI with an lcov report (night-court PR #5).
+- **Suggestion:** show on the PR that the coverage condition was skipped because no coverage was reported.
 - **Severity:** major (the gate silently checks less than it appears to).
 - **Evidence:** [`sonar-automatic-analysis-coverage/`](docs/feedback-evidence/sonar-automatic-analysis-coverage/)
 
@@ -67,6 +78,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
 - **Repro:** add a workflow step `run: npm ci` and open a PR.
 - **Workaround:** `npm ci --ignore-scripts` (fine for this repo; packages that need install scripts
   would break).
+- **Suggestion:** have the rule's message give the safe form (`npm ci --ignore-scripts`) and when it will not work.
 - **Severity:** minor (works as designed, but nearly every Node project's first CI file trips it).
 - **Evidence:** [`sonar-npm-ci-former-hotspot/`](docs/feedback-evidence/sonar-npm-ci-former-hotspot/)
 
@@ -78,8 +90,26 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   command output was saved.
 - **Repro:** not recorded.
 - **Workaround:** our own Verifier polls `api/qualitygates/project_status` for each fix PR.
+- **Suggestion:** offer Vortex on Free for public projects, or state the plan requirement where it is advertised.
 - **Severity:** major (the obvious "both tools" integration is unavailable to participants).
 - **Evidence:** none captured.
+
+### S5. `api/rules/show` returns no rule description to an anonymous caller
+
+- **Date / version:** 2026-12-22, SonarQube Cloud Free, Web API `api/rules/show`.
+- **Docs say:** not captured. We expected the public rule's description (`htmlDesc` or
+  `descriptionSections`).
+- **What happened:** HTTP 200 with name, severity, tags and impacts, but no description field at all:
+  ```
+  $ curl -s "https://sonarcloud.io/api/rules/show?key=python:S4790&organization=vikram-choudhary03"
+  {"rule":{"key":"python:S4790",...,"name":"Weak hashing algorithms should not be used",...}}
+  ```
+  Whether a token changes this is untested (none was available).
+- **Repro:** run the command above without a token and search the body for `Desc`.
+- **Workaround:** the Investigator gets the rule name alone when the description is empty.
+- **Suggestion:** return the public rule's description to anonymous callers, or document that a token is needed.
+- **Severity:** minor.
+- **Evidence:** [`sonar-rules-show-anonymous/`](docs/feedback-evidence/sonar-rules-show-anonymous/)
 
 ## Tirion
 
@@ -92,6 +122,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   "✓ ok, signed in with your Team plan". The cause was an empty model catalog.
 - **Repro:** fresh install, run the documented login command.
 - **Workaround:** `tirion providers refresh --provider claude_code`. A Team plan works.
+- **Suggestion:** fix the provider id in the setup docs, mention Team plans, and report an empty model catalog as such.
 - **Severity:** minor.
 - **Evidence:** none captured (seen during setup, before we kept evidence).
 
@@ -112,6 +143,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
 - **Repro:** in Auto mode, ask Tirion to clone any repo into the workspace.
 - **Workaround:** rename it back with `sandbox_permissions: require_escalated`. Every later `git commit`,
   `git worktree add` and `git merge` also needed escalation.
+- **Suggestion:** treat a `.git` made by an approved `git clone` as expected, or make the clone command fail.
 - **Severity:** major (the clone reports success but is broken).
 - **Evidence:** [`tirion-sandbox-git-moved/`](docs/feedback-evidence/tirion-sandbox-git-moved/)
 
@@ -126,6 +158,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   in a Streamlink checkout, then read `configured_model` and `effective_model` in `r.json`.
 - **Workaround:** the Fixer (P9) passes `--build-base-model` and checks `effective_model` after each run
   (not yet verified to pin it).
+- **Suggestion:** a flag that pins the model, or fails the run when the effective model differs.
 - **Severity:** major (a security fix may be written by a weaker model without anyone noticing).
 - **Evidence:** [`tirion-model-downshift/`](docs/feedback-evidence/tirion-model-downshift/)
 
@@ -138,6 +171,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   update would give the same code.
 - **Repro:** start a `--prompt` run, `kill -TERM` it, check `$?`.
 - **Workaround:** read `incomplete.reason` from the result file to tell them apart.
+- **Suggestion:** use distinct exit codes for timeout, signal and update.
 - **Severity:** minor.
 - **Evidence:** [`tirion-exit-143/`](docs/feedback-evidence/tirion-exit-143/)
 
@@ -150,6 +184,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   finishing the cut-off one.
 - **Repro:** start any `--prompt` run, SIGTERM it after a few seconds, read stderr, run the hint.
 - **Workaround:** the Fixer resumes with `--resume <id> --prompt -` and repeats the task on stdin.
+- **Suggestion:** have headless runs print the headless resume command.
 - **Severity:** minor.
 - **Evidence:** [`tirion-resume-hint/`](docs/feedback-evidence/tirion-resume-hint/)
 
@@ -163,6 +198,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   `final_text` instead of writing them as null.
 - **Repro:** `tirion help headless`, then compare with a real result file.
 - **Workaround:** a zod schema with those fields optional (spikes/tirion).
+- **Suggestion:** publish a JSON schema for `result-json` and link it from `tirion help headless`.
 - **Severity:** minor.
 - **Evidence:** [`tirion-headless-schema/`](docs/feedback-evidence/tirion-headless-schema/)
 
@@ -176,8 +212,52 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   just created; and a whole-file replace of a committed `ci.yml` in such a worktree.
 - **Repro:** in Auto mode, create a worktree, then overwrite one of its committed files whole.
 - **Workaround:** targeted `search_replace` edits, or commit-then-delete on throwaway branches.
+- **Suggestion:** check `git status` before claiming work would be discarded; a clean, committed file is recoverable.
 - **Severity:** minor (costs a retry each time).
 - **Evidence:** [`tirion-auto-held-discards/`](docs/feedback-evidence/tirion-auto-held-discards/)
+
+### T8. Auto mode holds reading `.env.example` and removing a test's own output
+
+- **Date / version:** 2026-12-22, Tirion 0.5.0.983+a793bae22837, Auto mode, subagent.
+- **Docs say:** not captured.
+- **What happened:** a read-only command that included `cat .env.example` (the committed, keyless
+  template) was held as "May read or change a credential or other secret file". Later
+  `rm -r src/reporter/__snapshots__`, a directory the session's own test run had just written, was held
+  as "Discards uncommitted or untracked work this session didn't make".
+- **Repro:** in Auto mode, `cat .env.example`; or run Vitest to create new snapshots, then remove the
+  snapshot directory.
+- **Workaround:** leave `.env.example` out of the command; refresh snapshots with `vitest -u`.
+- **Suggestion:** treat committed `*.example` templates and files written by the same session as ordinary files.
+- **Severity:** minor.
+- **Evidence:** [`tirion-auto-held-reads/`](docs/feedback-evidence/tirion-auto-held-reads/)
+
+### T9. A compound first command fails with no permission choice to make
+
+- **Date / version:** 2026-12-22, Auto mode, P20 worktree.
+- **What happened:** one command chaining `git status`, `ls`, `cat` of config files (among them
+  `.env.example`) and `npm ci` failed with `permission_application_failed`: "Tirion could not prepare
+  a safe permission choice. Nothing changed, and an identical call fails the same way." The message
+  does not say which part it could not handle. Split into separate commands, the work ran.
+- **Workaround:** one purpose per command; leave `.env.example` out (T8).
+- **Docs say:** not captured.
+- **Repro:** not isolated; run the chained command above as the first command in a new worktree.
+- **Evidence:** none captured.
+- **Suggestion:** name the part of the command that could not be handled, or offer to run it part by part.
+- **Severity:** minor.
+
+### T10. Auto mode holds multi-part commands for a reason that does not point at the cause
+
+- **Date / version:** 2026-12-22, Tirion 0.5.0.983+a793bae22837, Auto mode, subagent.
+- **Docs say:** not captured.
+- **What happened:** a read-only `cat` of several files including `.env.example` was held again (T8).
+  Later one command that edited two workspace files with inline Python and then tried documented npm
+  scripts was held as "May delete or overwrite data outside this workspace". The message did not say
+  which part, and nothing ran.
+- **Repro:** not isolated.
+- **Workaround:** edit with the file tools and run one short command at a time.
+- **Evidence:** none captured.
+- **Suggestion:** quote the part of the command that triggered the hold.
+- **Severity:** minor.
 
 ## Omega
 
@@ -194,6 +274,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   ```
 - **Repro:** `npx tsx spikes/omega/memory.ts` (step 3).
 - **Workaround:** `metadata: { [MEMORY_QUARANTINE_METADATA_KEY]: verdict }` for pending precedents.
+- **Suggestion:** correct the doc comment (show the `omegaQuarantine` key) or accept the top-level block; warn when it is ignored.
 - **Severity:** major (an unreviewed precedent would silently influence rulings).
 - **Evidence:** [`omega-memory-quarantine/`](docs/feedback-evidence/omega-memory-quarantine/)
 
@@ -208,6 +289,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   ```
 - **Repro:** copy a recipe into a fresh project and `npm install` its imports.
 - **Workaround:** use only `@future-agi/omega-*`; rule in AGENTS.md.
+- **Suggestion:** import the published `@future-agi/omega-*` names in the cookbook, so recipes run when copied.
 - **Severity:** major (supply-chain trap for anyone copying recipes).
 - **Evidence:** [`omega-npm-scope/`](docs/feedback-evidence/omega-npm-scope/)
 
@@ -228,6 +310,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
 - **Repro:** install the three packages, look for `node_modules/.bin/omega`.
 - **Workaround:** decision 2: pin `@future-agi/omega@1.9.0` in Wave 4 (1-hour timebox), else our own
   scheduler.
+- **Suggestion:** name the CLI package in recipe 41 and say the durable queue runs agents, not workflows.
 - **Severity:** minor.
 - **Evidence:** [`omega-cli-package/`](docs/feedback-evidence/omega-cli-package/)
 
@@ -239,6 +322,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
 - **What happened:** `tools offered to clerk: [ask_agent, ask_agent_result, omega_handoff]`.
 - **Repro:** `npx tsx spikes/omega/handoff.ts` (fake model; prints the offered tool names).
 - **Workaround:** none yet; agents' instructions must not rely on the tool list being empty.
+- **Suggestion:** make `tools: []` cover `ask_agent`, or name it in the type's documentation.
 - **Severity:** minor.
 - **Evidence:** [`omega-tools-empty-ask-agent/`](docs/feedback-evidence/omega-tools-empty-ask-agent/)
 
@@ -251,6 +335,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   which is serialized into the next model's prompt.
 - **Repro:** `npx tsx spikes/omega/parallel-branch.ts` (line "judge's default join input").
 - **Workaround:** an explicit `input` template or `reduce` on the join step.
+- **Suggestion:** make a fan-in's default input the upstream contents keyed by agent id, without run ids.
 - **Severity:** minor (token waste, ids in prompts).
 - **Evidence:** [`omega-fanin-envelope/`](docs/feedback-evidence/omega-fanin-envelope/)
 
@@ -262,6 +347,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   normally.
 - **Repro:** `npx tsx spikes/omega/memory.ts` (step 1).
 - **Workaround:** decision 1: recall on `ruleKey + pattern` from a fixed vocabulary, keyword fallback.
+- **Suggestion:** say in the feature list that recall is lexical without an embedder, and show how to plug one in.
 - **Severity:** minor.
 - **Evidence:** [`omega-keyword-recall/`](docs/feedback-evidence/omega-keyword-recall/)
 
@@ -277,6 +363,7 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
 - **Repro:** `npx tsx spikes/omega/shell-worker.ts`.
 - **Workaround:** set `inheritEnv: false` and `timeoutMs` on the sandbox and the run; pass
   `ANTHROPIC_API_KEY` explicitly.
+- **Suggestion:** document where `inheritEnv` and timeouts are set, and which variables are always passed through.
 - **Severity:** minor.
 - **Evidence:** [`omega-shell-worker-env/`](docs/feedback-evidence/omega-shell-worker-env/)
 
@@ -288,5 +375,50 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   after a crash after step 2, without re-running steps 1-2.
 - **Repro:** `npx tsx spikes/omega/checkpoint-resume.ts --reset --crash-after=2`, then run it again.
 - **Workaround:** write checkpoints ourselves (temp file + rename; P5 adds fsync).
+- **Suggestion:** persist after every step, or say in the docs exactly when the CLI saves.
 - **Severity:** minor.
 - **Evidence:** [`omega-checkpoint-persist/`](docs/feedback-evidence/omega-checkpoint-persist/)
+
+### O9. Approving a memory doesn't release the quarantined record, and a plain `update()` does
+
+- **Date / version:** 2026-12-22, `@future-agi/omega-memory` 1.9.0.
+- **Docs say:** `memory-quarantine.d.ts`: "Release is deliberately NOT a flag on the writing command" and
+  "Promotion runs through the human review queue in `memory-promotion-queue.ts`".
+- **What happened:** on a multi-tenant store `writeInstitutionalMemory` throws (it calls `list` with no
+  identity) unless the store is wrapped in `createTenantScopedMemoryStore`. Wrapped, it writes a second
+  record and leaves the held one quarantined; we found no public call that releases it. `update()` with metadata lacking the key releases
+  it with no reviewer at all:
+  ```
+  A. write on the multi-tenant store itself: MemoryIdentityRequiredError
+  A. new record id differs from the held one: true
+  A. original still quarantined: true
+  B. quarantined after update(): false
+  ```
+- **Repro:** copy [`repro.mjs.txt`](docs/feedback-evidence/omega-quarantine-release/repro.mjs.txt) to a
+  `.mjs` file inside this repo and run it with `node`.
+- **Workaround:** `PrecedentMemory.ratify` rewrites the record without the quarantine key; only the
+  approval flow calls it.
+- **Suggestion:** provide a public `release(recordId, reviewer)` and refuse `update()` calls that drop the quarantine key.
+- **Severity:** major (the human-only release is a convention, not something the store enforces).
+- **Evidence:** [`omega-quarantine-release/`](docs/feedback-evidence/omega-quarantine-release/)
+
+### O10. `omega durable-task` has no time of day, and telemetry leaves a process behind
+
+- **Date / version:** 2026-12-22, `@future-agi/omega` 1.9.0 (CLI).
+- **Docs say:** recipe 41 schedules with `omega durable-task due-run` and `omega worker` (quote not
+  captured). The CLI's own notice: "Anonymous CLI/TUI product analytics and scrubbed crash reporting
+  are ON by default".
+- **What happened:** `cadence: "daily"` means 24 h after the last run, with no time of day or timezone;
+  a schedule that has never run is due at once and names its epoch after the current instant:
+  ```
+  "dueReason": "never_run", "nextEpochId": "a-20261222T090000Z"
+  ```
+  A one-off command also left a detached `omega` process and telemetry files in `$HOME/.omega`.
+- **Repro:** [`repro.sh`](docs/feedback-evidence/omega-cli-due-run/repro.sh); drop `OMEGA_TELEMETRY=0`
+  to see the telemetry.
+- **Workaround:** we compute the 22:00 IST slot ourselves and pass `lastRunAt` = slot minus 24 h, so
+  the epoch is the same for every caller that night; the run store's claim is then exactly-once. We run
+  the CLI with a minimal environment and `OMEGA_TELEMETRY=0`.
+- **Suggestion:** accept a time of day and timezone for `daily`; make telemetry opt-in or end with the command.
+- **Severity:** minor.
+- **Evidence:** [`omega-cli-due-run/`](docs/feedback-evidence/omega-cli-due-run/)

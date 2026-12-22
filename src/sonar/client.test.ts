@@ -480,6 +480,38 @@ describe('issueToCase', () => {
   });
 });
 
+describe('acceptIssue project guard', () => {
+  const found = (issue: Record<string, unknown>): Reply => ({
+    body: JSON.stringify({
+      paging: { pageIndex: 1, pageSize: 100, total: 1 },
+      issues: [{ key: ISSUE, rule: 'x:S1', message: 'm', issueStatus: 'ACCEPTED', ...issue }],
+    }),
+  });
+
+  it.each([
+    ['project field', { project: 'other', component: `${PROJECT}:a.py` }],
+    ['component prefix', { component: 'other:a.py' }],
+  ])('refuses an issue of another project (%s) without writing', async (_name, issue) => {
+    const { api, sonar } = client([found(issue)], { token: TEST_TOKEN });
+    await expect(api.acceptIssue(ISSUE, COMMENT, { projectKey: PROJECT })).rejects.toThrow(
+      'not in project',
+    );
+    expect(sonar.calls.map((c) => c.method)).toEqual(['GET']);
+  });
+
+  it('allows an issue of the configured project', async () => {
+    const envelope = found({ component: `${PROJECT}:a.py` }) as { body: string };
+    const added = JSON.parse(envelope.body) as { issues: unknown[] };
+    const { api } = client([envelope, { body: JSON.stringify({ issue: added.issues[0] }) }], {
+      token: TEST_TOKEN,
+    });
+    await expect(api.acceptIssue(ISSUE, COMMENT, { projectKey: PROJECT })).resolves.toMatchObject({
+      transitioned: false,
+      commented: true,
+    });
+  });
+});
+
 describe('listPrIssues', () => {
   it('pages through unresolved PR issues without caching', async () => {
     const { api, sonar } = client([
@@ -518,5 +550,38 @@ describe('listPrIssues', () => {
   it('rejects a bad PR number', async () => {
     const { api } = client([]);
     await expect(api.listPrIssues(PROJECT, 0)).rejects.toThrow(RangeError);
+  });
+});
+
+describe('getRule', () => {
+  const rule = (extra: Record<string, unknown>): Reply => ({
+    body: JSON.stringify({ rule: { key: 'python:S4790', name: 'Weak hashing', ...extra } }),
+  });
+
+  it('asks for the rule in the organization and returns plain text', async () => {
+    const { api, sonar } = client([
+      rule({
+        descriptionSections: [
+          { content: '<p>MD5 is   <code>weak</code>.</p>' },
+          { content: '<p>a &lt; b &amp;&amp; c</p>' },
+        ],
+      }),
+    ]);
+    expect(await api.getRule('python:S4790', 'my-org')).toEqual({
+      key: 'python:S4790',
+      name: 'Weak hashing',
+      description: 'MD5 is weak .\na < b && c',
+    });
+    expect(sonar.calls[0]?.url.pathname).toBe('/api/rules/show');
+    expect(sonar.calls[0]?.url.searchParams.get('organization')).toBe('my-org');
+  });
+
+  it.each([
+    [{ htmlDesc: '<b>html</b>' }, 'html'],
+    [{ mdDesc: 'markdown' }, 'markdown'],
+    [{}, ''],
+  ])('falls back across description fields %j', async (extra, expected) => {
+    const { api } = client([rule(extra)]);
+    expect((await api.getRule('python:S4790', 'o')).description).toBe(expected);
   });
 });

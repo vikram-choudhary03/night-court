@@ -1,0 +1,7 @@
+First probe of `omega durable-task due-run` with HOME set to an empty directory and no opt-out
+(2026-12-22). The command itself failed on an invalid agent spec, and still left:
+
+  <workspace>/home/.omega/telemetry-flush.lock
+  <workspace>/home/.omega/telemetry-queue.json
+  <workspace>/home/.omega/telemetry.json
+  process "omega" still running after the command exited, outside its process group

@@ -6,11 +6,17 @@ import type { Case, FixAttempt, FixOutcome, Ruling, CourtEvent } from '../contra
 import type { FixerCheckpoint } from './checkpoint.js';
 import { ENV_ALLOWLIST, nodeExec, omegaExec, pickEnv, type Exec } from './exec.js';
 import {
+  checkoutFromOrigin,
   commitAll,
+  commitAttempt,
   commitsAhead,
   ensureBranch,
   findOpenPr,
+  hasAttemptCommit,
+  headSha,
+  isDirty,
   openPr,
+  pushBranch,
   repoEnv,
   type Identity,
   type PrRef,
@@ -92,9 +98,9 @@ function positiveInt(raw: string | undefined, fallback: number): number {
   return Number.isInteger(n) && n > 0 ? n : fallback;
 }
 
-/** Deterministic fake PR number for dry runs: 1000-9999, stable per case + attempt. */
-export function mockPrNumber(caseId: string, attempt: number): number {
-  const hex = createHash('sha256').update(`pr:${caseId}:${attempt}`).digest('hex').slice(0, 8);
+/** Deterministic fake PR number for dry runs: 1000-9999, stable per case. */
+export function mockPrNumber(caseId: string): number {
+  const hex = createHash('sha256').update(`pr:${caseId}`).digest('hex').slice(0, 8);
   return 1000 + (Number.parseInt(hex, 16) % 9000);
 }
 
@@ -144,36 +150,39 @@ export async function fix(input: FixInput, deps: FixerDeps): Promise<FixResult> 
     return finish('pr_opened', path, { prNumber: pr.number, prUrl: pr.url });
   };
 
+  const openIt = () =>
+    openPr(repo, baseBranch, branch, prTitle(input.case), prBody(input.case, input.ruling));
+  const ctx: FixContext = {
+    input,
+    deps,
+    env,
+    repo,
+    baseBranch,
+    branch,
+    warnings,
+    emit,
+    finish,
+    reportPr,
+    openIt,
+  };
+
   try {
+    // An appeal has to add a commit, so an open PR alone does not mean the work is done.
+    if (input.attempt > 1 && input.appealEvidence !== undefined) return await appealFix(ctx);
+
     // 1. An open PR for the branch: nothing to do.
     const existing = await findOpenPr(repo, branch);
     if (existing) return await reportPr(existing, 'existing_pr');
 
     // 2. Commits on the branch but no PR: open it.
-    const openIt = () =>
-      openPr(repo, baseBranch, branch, prTitle(input.case), prBody(input.case, input.ruling));
     if ((await commitsAhead(repo, baseBranch, branch)) > 0) {
       return await reportPr(await openIt(), 'opened_pr');
     }
 
     // 3. A saved session: resume it. 4. Otherwise a new task.
     await ensureBranch(repo, baseBranch, branch);
-    const saved = await deps.checkpoint.load();
-    const sessionId = saved.tirionSessionId ?? sessionIdFor(input.case.id, input.attempt);
-    if (saved.tirionSessionId === undefined)
-      await deps.checkpoint.save({ tirionSessionId: sessionId });
-    const resume = saved.tirionSessionId !== undefined;
-    const path: FixPath = resume ? 'resumed' : 'new_task';
-
-    const run = await runTirion(input, deps, env, { sessionId, resume, warnings, emit });
-    if (run.cls !== 'done') {
-      const killed = run.cls === 'killed' || run.cls === 'retry-safe';
-      return await finish(run.cls === 'incomplete' || killed ? 'incomplete' : 'error', path, {
-        exitCode: run.code,
-        retryable: killed,
-        detail: `tirion exited ${run.code} (${run.cls})`,
-      });
-    }
+    const { run, path, failed } = await tirionTurn(ctx);
+    if (failed) return failed;
 
     await commitAll(repo, prTitle(input.case));
     if ((await commitsAhead(repo, baseBranch, branch)) === 0) {
@@ -188,6 +197,85 @@ export async function fix(input: FixInput, deps: FixerDeps): Promise<FixResult> 
     if (!(err instanceof Error)) throw err;
     return finish('error', base.path, { detail: err.message });
   }
+}
+
+interface FixContext {
+  input: FixInput;
+  deps: FixerDeps;
+  env: NodeJS.ProcessEnv;
+  repo: Repo;
+  baseBranch: string;
+  branch: string;
+  warnings: string[];
+  emit: (
+    type: FixerEvent['type'],
+    summary: string,
+    data?: Record<string, unknown>,
+  ) => Promise<unknown>;
+  finish: (outcome: FixOutcome, path: FixPath, extra?: Partial<FixResult>) => Promise<FixResult>;
+  reportPr: (pr: PrRef, path: FixPath) => Promise<FixResult>;
+  openIt: () => Promise<PrRef>;
+}
+
+/** Runs tirion under the attempt's saved (or new) session; `failed` is set unless it completed. */
+async function tirionTurn(
+  ctx: FixContext,
+): Promise<{ run: TirionRun; path: FixPath; failed?: FixResult }> {
+  const { input, deps, warnings, emit } = ctx;
+  const saved = await deps.checkpoint.load();
+  const sessionId = saved.tirionSessionId ?? sessionIdFor(input.case.id, input.attempt);
+  if (saved.tirionSessionId === undefined)
+    await deps.checkpoint.save({ tirionSessionId: sessionId });
+  const resume = saved.tirionSessionId !== undefined;
+  const path: FixPath = resume ? 'resumed' : 'new_task';
+
+  const run = await runTirion(input, deps, ctx.env, { sessionId, resume, warnings, emit });
+  if (run.cls === 'done') return { run, path };
+  const killed = run.cls === 'killed' || run.cls === 'retry-safe';
+  const failed = await ctx.finish(
+    run.cls === 'incomplete' || killed ? 'incomplete' : 'error',
+    path,
+    { exitCode: run.code, retryable: killed, detail: `tirion exited ${run.code} (${run.cls})` },
+  );
+  return { run, path, failed };
+}
+
+/**
+ * Attempt 2+: one more commit on the same branch and PR. The commit's trailer records that the
+ * attempt is done, so a re-run after a crash only has to push and report.
+ */
+async function appealFix(ctx: FixContext): Promise<FixResult> {
+  const { input, deps, repo, baseBranch, branch } = ctx;
+  const attemptId = `${input.case.id}#${input.attempt}`;
+  const existing = await findOpenPr(repo, branch);
+  const pr = existing ? { prNumber: existing.number, prUrl: existing.url } : {};
+  const publish = async (path: FixPath): Promise<FixResult> => {
+    if (!existing) return ctx.reportPr(await ctx.openIt(), path);
+    await pushBranch(repo, branch);
+    return ctx.reportPr(existing, path);
+  };
+
+  await checkoutFromOrigin(repo, baseBranch, branch);
+  if (await hasAttemptCommit(repo, baseBranch, branch, attemptId)) {
+    return publish(existing ? 'existing_pr' : 'opened_pr');
+  }
+
+  const saved = await deps.checkpoint.load();
+  const startHead = saved.startHead ?? (await headSha(repo));
+  if (saved.startHead === undefined) await deps.checkpoint.save({ startHead });
+
+  const { run, path, failed } = await tirionTurn(ctx);
+  if (failed) return { ...failed, ...pr };
+
+  if (!(await isDirty(repo)) && (await headSha(repo)) === startHead) {
+    return ctx.finish('incomplete', path, {
+      ...pr,
+      exitCode: run.code,
+      detail: 'tirion finished without changing any file',
+    });
+  }
+  await commitAttempt(repo, prTitle(input.case), attemptId);
+  return { ...(await publish(path)), exitCode: run.code };
 }
 
 interface TirionRun {
@@ -296,7 +384,7 @@ async function mockFix(
   ) => Promise<unknown>,
 ): Promise<FixResult> {
   const saved = await deps.checkpoint.load();
-  const prNumber = saved.prNumber ?? mockPrNumber(input.case.id, input.attempt);
+  const prNumber = saved.prNumber ?? mockPrNumber(input.case.id);
   const tirionSessionId = saved.tirionSessionId ?? sessionIdFor(input.case.id, input.attempt);
   await deps.checkpoint.save({ tirionSessionId, prNumber });
   await emit('fix.pr_opened', `mock PR #${prNumber} for ${base.branch}`, {

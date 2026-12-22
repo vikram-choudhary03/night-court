@@ -1,0 +1,46 @@
+name: Approve docket
+
+# Ticking a box on the docket issue accepts that SonarQube issue. Runs from main only (issues
+# events always use the default branch). Needs the repository secret SONAR_TOKEN with the
+# "Administer Issues" permission on the target project. Optional repository variables:
+# DOCKET_AUTHOR (default: the repository owner) and DOCKET_SONAR_PROJECT.
+# Issue text is untrusted: no part of it appears in an expression or a shell command here; the
+# script reads the event file and re-reads the issue through the API.
+on:
+  issues:
+    types: [edited]
+
+permissions: {}
+
+# One run per issue at a time. A superseded queued run is harmless: each run handles every
+# ticked box that has no reply yet.
+concurrency:
+  group: docket-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  approve:
+    if: >-
+      github.event.sender.type != 'Bot' &&
+      github.event.issue.user.login == (vars.DOCKET_AUTHOR || github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Accept the newly ticked issues
+        run: npm run approve
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          DOCKET_AUTHOR: ${{ vars.DOCKET_AUTHOR }}
+          DOCKET_SONAR_PROJECT: ${{ vars.DOCKET_SONAR_PROJECT }}
