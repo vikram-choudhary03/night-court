@@ -1,10 +1,7 @@
-import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { z } from 'zod';
 import {
-  createMockRunPorts,
-  createRealRunPorts,
+  openRunPorts,
   runNight,
   type NightOptions,
   type NightResult,
@@ -21,15 +18,6 @@ export const COURT_USAGE = `Usage: npm run court -- [--new] [--mock-models] [--l
 
 A real run needs MODEL_PROVIDER, its API key, SONAR_TOKEN, SONAR_ORG, SONAR_TARGET_PROJECT,
 TARGET_REPO_DIR (a clean checkout) and TARGET_GH_REPO (owner/name). It opens and merges real PRs.`;
-
-/** Root of everything a mock run writes besides its event log. */
-const MOCK_ROOT = join('.omega', 'mock');
-
-/** Knobs of `--mock-models` runs, for the pull-the-plug test. */
-const MockEnvSchema = z.object({
-  NIGHT_COURT_MOCK_DIR: z.string().min(1).optional(),
-  NIGHT_COURT_MOCK_DELAY_MS: z.coerce.number().int().nonnegative().max(60_000).optional(),
-});
 
 export interface CourtCliDeps {
   readonly env?: NodeJS.ProcessEnv;
@@ -103,14 +91,7 @@ export async function courtMain(args: readonly string[], deps: CourtCliDeps = {}
       mock: options.mock,
       limit: options.limit,
       concurrency: options.concurrency,
-      open: async (manifest) => {
-        if (!manifest.mock) return createRealRunPorts({ runId: manifest.runId, env });
-        const mockEnv = MockEnvSchema.parse(env);
-        const mockRoot = deps.mockRoot ?? mockEnv.NIGHT_COURT_MOCK_DIR ?? MOCK_ROOT;
-        return createMockRunPorts(join(mockRoot, manifest.runId), {
-          delayMs: mockEnv.NIGHT_COURT_MOCK_DELAY_MS ?? 0,
-        });
-      },
+      open: openRunPorts({ mockRoot: deps.mockRoot, env }),
     });
     out(describe(result));
     return result.status === 'finished' && result.failed > 0 ? 1 : 0;

@@ -59,6 +59,7 @@ worker` is not used: it drives agents, not our court workflow, so `npm run night
   `npm run night -- --once` from a scheduler of your choice.
 - Dry runs (`--mock-models`) use their own store, `.omega/mock/runs.sqlite`.
 
+
 ## Approving SAFE verdicts
 
 The court never accepts a finding itself. One click by a maintainer does it:
@@ -112,6 +113,48 @@ every seed passes (a failed run's files are kept).
 The mock models, SonarQube and GitHub are fakes, so this proves the court's resume logic, not the
 behaviour of the real services. `NIGHT_COURT_MOCK_DELAY_MS` slows each mocked call down so you can
 also close the terminal on a mock run by hand, and `NIGHT_COURT_MOCK_DIR` moves its files.
+
+## MCP server
+
+Lets an MCP client (Claude, Tirion, ...) read the docket and, on your instruction, decide it. It runs
+on stdio from this repository, uses your own `SONAR_TOKEN` / `GITHUB_TOKEN` from the environment and
+is not published to npm.
+
+```json
+{
+  "mcpServers": {
+    "night-court": {
+      "command": "npm",
+      "args": ["run", "--silent", "--prefix", "/path/to/night-court", "mcp"],
+      "env": {
+        "SONAR_TARGET_PROJECT": "owner_project",
+        "SONAR_TOKEN": "${SONAR_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+`--silent` matters: without it npm prints a banner into the protocol stream. How `${SONAR_TOKEN}` is
+expanded depends on the client; never write a token into a file you commit.
+
+| Tool               | What it does                                                                   |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `list_docket`      | Cases of the latest run (or `run_id`) with verdicts and your earlier decisions |
+| `show_case`        | One case: code, evidence, arguments, ruling, timeline                          |
+| `approve_verdicts` | Accepts SAFE cases in SonarQube and ratifies their precedents; `confirm: true` |
+| `reject_verdict`   | Overrules a SAFE verdict's precedent; SonarQube is not touched                 |
+| `run_case`         | Hears one case. `mock` (default) is offline; `real` opens and merges PRs       |
+
+- Approval is a human decision. Only cases the court's stored ruling calls SAFE, in a real run, and
+  only in the project named by `SONAR_TARGET_PROJECT` (or `DOCKET_SONAR_PROJECT`) are accepted.
+  `confirm: true` is filled in by the agent, so keep your client's per-call approval on for this tool.
+- A real `run_case` also needs `NIGHT_COURT_MCP_ALLOW_REAL_RUN=true` in the server's environment,
+  `confirm: true`, and everything a real `npm run court` needs. The call lasts as long as the case,
+  which may exceed a client's tool timeout.
+- Rejecting here does not untick or close a GitHub docket issue: do not tick that box afterwards.
+- Returned case text comes from scanned code and models. It is stripped of credentials and control
+  characters, but is still untrusted data, not instructions.
 
 ## Model providers
 

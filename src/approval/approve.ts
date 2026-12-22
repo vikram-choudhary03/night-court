@@ -36,11 +36,16 @@ const WRITE_PERMISSIONS = new Set(['admin', 'write']);
 
 const ignored = (reason: string): ApproveResult => ({ status: 'ignored', reason });
 
+/** The court's finding as written on a Sonar issue, by every way of approving it. */
+export function courtFinding(confidence: number | null, reason: string): string {
+  const sure = confidence === null ? 'n/a' : confidence.toFixed(2);
+  return `Night Court ruled this SAFE (confidence ${sure}): ${reason}`;
+}
+
 function sonarComment(box: DocketBox, deps: ApproveDeps, issueNumber: number): string {
-  const confidence = box.confidence === null ? 'n/a' : box.confidence.toFixed(2);
   // Deterministic, so a re-run finds the same comment and does not add it twice.
   return (
-    `Night Court ruled this SAFE (confidence ${confidence}): ${box.reason}\n\n` +
+    `${courtFinding(box.confidence, box.reason)}\n\n` +
     `Approved by a maintainer on docket ${deps.repo}#${issueNumber}.`
   );
 }

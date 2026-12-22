@@ -24,7 +24,8 @@
     "docket": "tsx src/cli/docket.ts",
     "approve": "tsx src/cli/approve.ts",
     "ratify": "tsx src/cli/ratify.ts",
-    "pull-the-plug": "tsx scripts/pull-the-plug.ts"
+    "pull-the-plug": "tsx scripts/pull-the-plug.ts",
+    "mcp": "tsx src/mcp/main.ts"
   },
   "dependencies": {
     "@future-agi/omega": "1.9.0",
@@ -32,6 +33,7 @@
     "@future-agi/omega-memory": "1.9.0",
     "@future-agi/omega-sdk": "1.9.0",
     "@json-render/tui": "0.24.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "zod": "4.6.7"
   },
   "devDependencies": {

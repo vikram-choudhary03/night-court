@@ -29,7 +29,7 @@ async function approvalsOf(issue: Issue, deps: RatifyDeps): Promise<Approval[]> 
   return recorded.filter((a) => listed.has(`${a.caseId} ${a.sonarIssueKey}`));
 }
 
-async function ratifyCase(
+export async function ratifyCase(
   memory: RatifyDeps['memory'],
   caseId: string,
 ): Promise<Pick<RatifyOutcome, 'precedentId' | 'status'>> {
