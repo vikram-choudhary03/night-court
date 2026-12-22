@@ -23,7 +23,8 @@
     "night": "tsx src/cli/night.ts",
     "docket": "tsx src/cli/docket.ts",
     "approve": "tsx src/cli/approve.ts",
-    "ratify": "tsx src/cli/ratify.ts"
+    "ratify": "tsx src/cli/ratify.ts",
+    "pull-the-plug": "tsx scripts/pull-the-plug.ts"
   },
   "dependencies": {
     "@future-agi/omega": "1.9.0",

@@ -97,6 +97,8 @@ export async function intake({ ctx, courtCase }: CaseSession): Promise<void> {
 }
 
 export async function investigate({ ctx, courtCase, agents }: CaseSession): Promise<void> {
+  // Saved but not yet marked done when the court died: do not pay for the same report again.
+  if ((await ctx.cases.loadCaseFile(ctx.runId, courtCase.id)) !== undefined) return;
   await ctx.cases.saveCaseFile(ctx.runId, await agents.investigate(courtCase));
 }
 

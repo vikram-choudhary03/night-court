@@ -89,6 +89,30 @@ write access is the trust boundary; issues outside the configured Sonar project 
 4. With a real night's report, open the docket, tick one box, check the issue in SonarQube is
    Accepted with the comment, then run `npm run ratify`.
 
+## Try the pull-the-plug test yourself
+
+```sh
+npm run pull-the-plug                        # 10 seeds, offline, about a minute
+npm run pull-the-plug -- --seeds 40          # more random moments
+npm run pull-the-plug -- --delay 0           # no mock delay: kills land inside the court's own writes
+```
+
+For each seed it starts `npm run court -- --new --mock-models` in a temporary directory, sends
+`SIGKILL` to the whole process group at a seeded random moment, restarts it with
+`npm run court -- --mock-models`, and checks that the night finishes, that no step is completed
+twice, that no branch gets a second pull request or merge, and that the court log tells the same
+story as an unkilled run's.
+
+The court log drops repeated events, so the mocks also write every call they receive to a log of
+their own. Compared with an unkilled run, a call may be made once more only if it was in flight at
+the kill: the court had not yet saved its result. A kill that misses the run is retried at another
+moment; a seed that never lands is `NOT PROVEN`. The table is printed and the command exits 1 unless
+every seed passes (a failed run's files are kept).
+
+The mock models, SonarQube and GitHub are fakes, so this proves the court's resume logic, not the
+behaviour of the real services. `NIGHT_COURT_MOCK_DELAY_MS` slows each mocked call down so you can
+also close the terminal on a mock run by hand, and `NIGHT_COURT_MOCK_DIR` moves its files.
+
 ## Model providers
 
 Set `MODEL_PROVIDER` to choose the model backend (see `.env.example`):

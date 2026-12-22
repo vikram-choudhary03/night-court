@@ -2,7 +2,17 @@ export { runNight, CourtBusyError } from './nightWorkflow.js';
 export type { CourtPaths, NightOptions, NightResult } from './nightWorkflow.js';
 export { runCase } from './caseWorkflow.js';
 export { createFixPort } from './fixPort.js';
-export { createMockRunPorts, MOCK_DOCKET, MOCK_SCRIPT } from './mockPorts.js';
+export {
+  createMockRunPorts,
+  mockCallLog,
+  mockGithubLog,
+  mockStoreRoot,
+  MOCK_DOCKET,
+  MOCK_SCRIPT,
+} from './mockPorts.js';
+export { readCallLog, type MockCall } from './mockCalls.js';
+export { appendGithubLog, readGithubLog, type GithubEntry } from './mockGithub.js';
+export { eventKey, isOnceEvent } from './journal.js';
 export { createRealRunPorts, type RealPortsOptions } from './realPorts.js';
 export { readLatestRun, newRunId, type RunManifest } from './runs.js';
 export type { NightSummary } from './reporter.js';

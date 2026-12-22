@@ -251,4 +251,46 @@ describe('night workflow', () => {
     await expect(world.night({ mock: true, fresh: true })).rejects.toThrow('is unfinished');
     expect(await readLatestRun(join(world.root, 'runs'))).toEqual(real);
   });
+
+  it('does not repeat an investigation whose report was saved before the kill', async () => {
+    const world = await makeWorld();
+    const asked = countInvestigations(world);
+    await expect(world.night({ boundary: killAt(1, 'investigate', 'effect') })).rejects.toThrow(
+      CourtKilled,
+    );
+    await world.night();
+    expect(asked.filter((id) => id === 'case-MOCK1')).toHaveLength(1);
+  });
+
+  it('does not hear a failed case again on resume and still counts it', async () => {
+    const world = await makeWorld();
+    const asked = countInvestigations(world, 'case-MOCK1');
+    await expect(world.night({ boundary: killAt(2, 'argue', 'checkpoint') })).rejects.toThrow(
+      CourtKilled,
+    );
+    await expect(world.night()).resolves.toMatchObject({ totalCases: 3, done: 2, failed: 1 });
+    expect(asked.filter((id) => id === 'case-MOCK1')).toHaveLength(1);
+    const events = await world.events();
+    expect(events.find((e) => e.type === 'run.finished')?.data).toMatchObject({ failed: 1 });
+  });
 });
+
+/** The case of every investigator call from now on; the call for `failing` throws. */
+function countInvestigations(world: World, failing?: string): string[] {
+  const asked: string[] = [];
+  world.tweak = (ports) => ({
+    ...ports,
+    createAgents: (log, onMoreEvidence) => {
+      const agents = ports.createAgents(log, onMoreEvidence);
+      return {
+        ...agents,
+        investigate: (courtCase) => {
+          asked.push(courtCase.id);
+          if (courtCase.id === failing) return Promise.reject(new Error('model down'));
+          return agents.investigate(courtCase);
+        },
+      };
+    },
+  });
+  return asked;
+}

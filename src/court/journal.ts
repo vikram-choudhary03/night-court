@@ -16,6 +16,11 @@ const ONCE: ReadonlySet<CourtEvent['type']> = new Set([
   'handoff',
 ]);
 
+/** Whether this type of event may be logged only once per identity. */
+export function isOnceEvent(event: CourtEventInput | CourtEvent): boolean {
+  return ONCE.has(event.type);
+}
+
 /** Identity of an event: which case, step and agent, and which PR or fix attempt it speaks about. */
 export function eventKey(event: CourtEventInput | CourtEvent): string {
   const which = event.data?.['prNumber'] ?? event.data?.['attempt'] ?? '';
@@ -48,7 +53,7 @@ export class Journal {
 
   /** Appends the event unless it is a repeat. */
   async log(event: CourtEventInput): Promise<void> {
-    const once = ONCE.has(event.type);
+    const once = isOnceEvent(event);
     const key = eventKey(event);
     if (once && this.seen.has(key)) return;
     this.seen.add(key);

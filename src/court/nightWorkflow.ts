@@ -127,8 +127,16 @@ async function openDocket(ctx: CourtContext, storeRoot: string, limit?: number):
   });
 }
 
+/** Whether an earlier process of this run already gave up on the case. */
+function hasFailed(ctx: CourtContext, caseId: string): boolean {
+  return ctx.journal.history.some(
+    (e) => e.type === 'step.completed' && e.caseId === caseId && e.data?.['error'] !== undefined,
+  );
+}
+
 /** One case must not end the night: its failure is logged and the case is left for a human. */
 async function hear(ctx: CourtContext, caseId: string): Promise<boolean> {
+  if (hasFailed(ctx, caseId)) return false;
   try {
     await runCase(ctx, caseId);
     return true;

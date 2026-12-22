@@ -18,9 +18,9 @@ export const CACHE_PY = [
   '    return cache_key(url)',
 ].join('\n');
 
-export async function tempRepo(
-  files: Readonly<Record<string, string>> = { 'src/cache.py': CACHE_PY },
-): Promise<string> {
+const DEFAULT_FILES: Readonly<Record<string, string>> = { 'src/cache.py': CACHE_PY };
+
+export async function tempRepo(files = DEFAULT_FILES): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'nc-agents-'));
   for (const [path, content] of Object.entries(files)) {
     await mkdir(dirname(join(root, path)), { recursive: true });
