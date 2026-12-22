@@ -54,7 +54,20 @@ export interface AcceptResult {
   commented: boolean;
 }
 
+/** One unresolved issue SonarQube reports on a pull request. */
+export interface PrIssue {
+  key: string;
+  rule: string;
+  /** Highest impact severity, or `UNKNOWN` when Sonar gave no impact. */
+  severity: string;
+  file: string;
+  line?: number;
+  message: string;
+}
+
 export interface SonarClient {
+  /** Unresolved issues on a pull request (all are new code), for appeal evidence. */
+  listPrIssues(projectKey: string, prNumber: number): Promise<PrIssue[]>;
   searchSecurityIssues(projectKey: string, options?: SearchOptions): Promise<Case[]>;
   prGateStatus(projectKey: string, prNumber: number): Promise<GateStatus>;
   acceptIssue(issueKey: string, comment: string): Promise<AcceptResult>;
@@ -147,6 +160,43 @@ export function createSonarClient(options: SonarClientOptions = {}): SonarClient
     }
   }
 
+  async function listPrIssues(projectKey: string, prNumber: number): Promise<PrIssue[]> {
+    if (!Number.isInteger(prNumber) || prNumber < 1) {
+      throw new RangeError(`prNumber must be a positive integer, got ${prNumber}`);
+    }
+    const byKey = new Map<string, PrIssue>();
+    for (let page = 1; ; page++) {
+      // Never cached: the PR's issues change with every push.
+      const result = await http.get(
+        'api/issues/search',
+        {
+          componentKeys: projectKey,
+          pullRequest: String(prNumber),
+          resolved: 'false',
+          ps: String(pageSize),
+          p: String(page),
+        },
+        SonarIssuesSearchSchema,
+        { cache: false },
+      );
+      for (const issue of result.issues) {
+        const entry: PrIssue = {
+          key: issue.key,
+          rule: issue.rule,
+          severity: issue.impacts[0]?.severity ?? 'UNKNOWN',
+          file: componentPath(issue.component, issue.project ?? projectKey),
+          message: issue.message,
+        };
+        if (issue.line !== undefined) entry.line = issue.line;
+        byKey.set(issue.key, entry);
+      }
+      const fetched = page * pageSize;
+      if (result.issues.length === 0 || fetched >= result.paging.total) break;
+      if (fetched >= SONAR_MAX_RESULTS) break;
+    }
+    return [...byKey.values()];
+  }
+
   async function acceptIssue(issueKey: string, comment: string): Promise<AcceptResult> {
     if (!http.hasToken) throw new Error('acceptIssue needs SONAR_TOKEN to be set');
     const text = comment.trim();
@@ -191,7 +241,7 @@ export function createSonarClient(options: SonarClientOptions = {}): SonarClient
     return { issueKey, transitioned, commented };
   }
 
-  return { searchSecurityIssues, prGateStatus, acceptIssue };
+  return { searchSecurityIssues, prGateStatus, listPrIssues, acceptIssue };
 }
 
 function isAccepted(issue: SonarIssue): boolean {

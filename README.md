@@ -16,6 +16,20 @@ Copy `.env.example` to `.env` and fill in your own keys. `.env` is git-ignored; 
 Rules for contributors and coding agents are in [AGENTS.md](AGENTS.md); the design is in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Model providers
+
+Set `MODEL_PROVIDER` to choose the model backend (see `.env.example`):
+
+- `anthropic` (default): needs `ANTHROPIC_API_KEY` (or `MODEL_API_KEY`). `MODEL_FAST` / `MODEL_STRONG`
+  default to `claude-haiku-5-5` / `claude-sonnet-5-5`.
+- `openai-compatible`: any `/chat/completions` endpoint (Gemini, Groq, OpenRouter, ...). Needs
+  `MODEL_BASE_URL`, `MODEL_API_KEY`, `MODEL_FAST` and `MODEL_STRONG`.
+- `mock`: deterministic scripted model, no network and no key (for tests and `--mock-models` dry runs).
+
+Investigator, clerk and reporter use `MODEL_FAST`; prosecutor, defender and judge use `MODEL_STRONG`.
+Override one role with `MODEL_INVESTIGATOR`, `MODEL_PROSECUTOR`, `MODEL_DEFENDER`, `MODEL_JUDGE`,
+`MODEL_CLERK` or `MODEL_REPORTER`. Agents build models through `src/models/` and never name a provider.
+
 ## Pinned versions
 
 | Tool                       | Version   |
