@@ -1,0 +1,169 @@
+[
+  {
+    "case": {
+      "id": "case-1",
+      "sonarIssueKey": "AZsample-issue-0001",
+      "rule": "python:S4790",
+      "severity": "HIGH",
+      "file": "src/streamlink/stream/hls/cache.py",
+      "line": 42,
+      "message": "MD5 used as a cache key in the HLS segment cache",
+      "tags": ["former-hotspot"],
+      "status": "needs_human"
+    },
+    "caseFile": {
+      "caseId": "case-1",
+      "flaggedCode": {
+        "file": "src/streamlink/stream/hls/cache.py",
+        "startLine": 41,
+        "endLine": 43,
+        "snippet": "def cache_name(url: str) -> str:\n    digest = hashlib.md5(url.encode()).hexdigest()\n    return f\"segment-{digest}\""
+      },
+      "callers": [],
+      "dataSources": ["segment URL from the playlist"],
+      "codeContext": "production",
+      "ruleDescription": "Weak hash algorithms should not protect anything.",
+      "evidence": [
+        {
+          "id": "E1",
+          "kind": "caller",
+          "summary": "The only caller uses the digest as a file name inside the cache directory."
+        }
+      ]
+    },
+    "arguments": [
+      {
+        "caseId": "case-1",
+        "side": "prosecution",
+        "claims": ["The digest is computed with MD5, a broken hash, on attacker-influenced URLs."],
+        "evidenceRefs": ["E1"]
+      },
+      {
+        "caseId": "case-1",
+        "side": "defense",
+        "claims": [
+          "The digest only names cache files; no security decision depends on it.",
+          "A collision just causes a cache miss."
+        ],
+        "evidenceRefs": ["E1"]
+      }
+    ],
+    "ruling": {
+      "caseId": "case-1",
+      "verdict": "SAFE",
+      "pattern": "md5-cache-key",
+      "confidence": 0.91,
+      "reasoning": "MD5 here is a cache key, not a security control. Held for a human to accept.",
+      "citedPrecedents": ["P-1"]
+    }
+  },
+  {
+    "case": {
+      "id": "case-2",
+      "sonarIssueKey": "AZsample-issue-0002",
+      "rule": "python:S5332",
+      "severity": "HIGH",
+      "file": "src/streamlink/plugins/playlist.py",
+      "line": 88,
+      "message": "Plain HTTP request to an external playlist host",
+      "tags": [],
+      "status": "fixed"
+    },
+    "caseFile": {
+      "caseId": "case-2",
+      "flaggedCode": {
+        "file": "src/streamlink/plugins/playlist.py",
+        "startLine": 88,
+        "endLine": 88,
+        "snippet": "playlist = session.http.get(\"http://playlists.example.com/live.m3u8\")"
+      },
+      "callers": [],
+      "dataSources": ["public playlist host"],
+      "codeContext": "production",
+      "ruleDescription": "Clear-text protocols expose data to the network.",
+      "evidence": [
+        {
+          "id": "E1",
+          "kind": "data_source",
+          "summary": "The host is public and also serves HTTPS."
+        }
+      ]
+    },
+    "ruling": {
+      "caseId": "case-2",
+      "verdict": "EXPLOITABLE",
+      "pattern": "http-external",
+      "confidence": 0.88,
+      "reasoning": "External fetch over plain HTTP. Switch to HTTPS.",
+      "citedPrecedents": []
+    },
+    "fixAttempts": [{ "attempt": 1, "branch": "court/case-2", "prNumber": 41, "outcome": "passed" }]
+  },
+  {
+    "case": {
+      "id": "case-3",
+      "sonarIssueKey": "AZsample-issue-0003",
+      "rule": "python:S2245",
+      "severity": "HIGH",
+      "file": "src/streamlink/session/nonce.py",
+      "line": 17,
+      "message": "random.random() seeds a session nonce",
+      "tags": [],
+      "status": "fixed"
+    },
+    "ruling": {
+      "caseId": "case-3",
+      "verdict": "EXPLOITABLE",
+      "pattern": "random-security",
+      "confidence": 0.83,
+      "reasoning": "Security-relevant randomness must use the secrets module.",
+      "citedPrecedents": []
+    },
+    "fixAttempts": [
+      { "attempt": 1, "branch": "court/case-3", "prNumber": 42, "outcome": "failed" },
+      { "attempt": 2, "branch": "court/case-3-a2", "prNumber": 43, "outcome": "passed" }
+    ]
+  },
+  {
+    "case": {
+      "id": "case-4",
+      "sonarIssueKey": "AZsample-issue-0004",
+      "rule": "python:S4423",
+      "severity": "HIGH",
+      "file": "src/streamlink/session/http.py",
+      "line": 131,
+      "message": "TLS context allows protocol downgrade",
+      "tags": [],
+      "status": "hung_jury"
+    },
+    "ruling": {
+      "caseId": "case-4",
+      "verdict": "UNSURE",
+      "pattern": "other",
+      "confidence": 0.52,
+      "reasoning": "Cannot tell if the legacy path is reachable.",
+      "citedPrecedents": []
+    }
+  },
+  {
+    "case": {
+      "id": "case-5",
+      "sonarIssueKey": "AZsample-issue-0005",
+      "rule": "python:S5332",
+      "severity": "HIGH",
+      "file": "tests/testserver.py",
+      "line": 23,
+      "message": "Plain HTTP request to 127.0.0.1 in the test server",
+      "tags": [],
+      "status": "needs_human"
+    },
+    "ruling": {
+      "caseId": "case-5",
+      "verdict": "SAFE",
+      "pattern": "http-localhost",
+      "confidence": 0.95,
+      "reasoning": "Localhost HTTP in test code. Held for a human to accept.",
+      "citedPrecedents": ["P-2"]
+    }
+  }
+]
