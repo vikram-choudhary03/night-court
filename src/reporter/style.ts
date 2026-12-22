@@ -221,6 +221,9 @@ section.card h2 {
   border: 1px solid var(--line);
   border-radius: 0.75rem;
 }
+.side h3 {
+  margin-top: 1rem;
+}
 figure {
   margin: 0.75rem 0;
 }

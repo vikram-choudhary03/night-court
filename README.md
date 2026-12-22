@@ -9,6 +9,7 @@ npm ci
 npm run lint
 npm run test:cov
 npm run watch -- --fixture   # live terminal view of the committed fixture run
+npm run report -- --fixture  # static docket site and report.json in site/<date>/
 ```
 
 Copy `.env.example` to `.env` and fill in your own keys. `.env` is git-ignored; never commit it.

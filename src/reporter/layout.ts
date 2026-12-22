@@ -1,8 +1,5 @@
 import { html, type Child, type Html } from './html.js';
 
-/** No scripts, no inline styles, no third parties. */
-const CSP = "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'";
-
 export interface PageOptions {
   title: string;
   /** Relative path back to the report directory: '' or '../'. */
@@ -20,7 +17,11 @@ export function page(options: PageOptions, body: Child): string {
     <html lang="en">
       <head>
         <meta charset="utf-8" />
-        <meta http-equiv="Content-Security-Policy" content="${CSP}" />
+        <!-- No scripts, no inline styles, no third parties. -->
+        <meta
+          http-equiv="Content-Security-Policy"
+          content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'"
+        />
         <meta name="referrer" content="no-referrer" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>${options.title}</title>

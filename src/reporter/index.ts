@@ -15,3 +15,4 @@ export {
   type SafeVerdict,
 } from './schema.js';
 export { loadFixtureInputs } from './fixture.js';
+export { clean, oneLine } from './sanitize.js';
