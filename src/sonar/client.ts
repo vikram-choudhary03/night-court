@@ -6,6 +6,7 @@ import {
   SonarIssueEnvelopeSchema,
   SonarIssuesSearchSchema,
   SonarProjectStatusSchema,
+  SonarRuleShowSchema,
   type SonarIssue,
 } from './schemas.js';
 
@@ -65,7 +66,16 @@ export interface PrIssue {
   message: string;
 }
 
+export interface SonarRule {
+  key: string;
+  name: string;
+  /** Plain text; empty when Sonar returned none (e.g. without a token). */
+  description: string;
+}
+
 export interface SonarClient {
+  /** One rule's name and description (SonarQube Cloud scopes rules by organization). */
+  getRule(ruleKey: string, organization: string): Promise<SonarRule>;
   /** Unresolved issues on a pull request (all are new code), for appeal evidence. */
   listPrIssues(projectKey: string, prNumber: number): Promise<PrIssue[]>;
   searchSecurityIssues(projectKey: string, options?: SearchOptions): Promise<Case[]>;
@@ -241,7 +251,42 @@ export function createSonarClient(options: SonarClientOptions = {}): SonarClient
     return { issueKey, transitioned, commented };
   }
 
-  return { searchSecurityIssues, prGateStatus, listPrIssues, acceptIssue };
+  async function getRule(ruleKey: string, organization: string): Promise<SonarRule> {
+    const { rule } = await http.get(
+      'api/rules/show',
+      { key: ruleKey, organization },
+      SonarRuleShowSchema,
+    );
+    const sections = rule.descriptionSections.map((section) => section.content).join('\n');
+    const html = sections || rule.htmlDesc || rule.mdDesc || '';
+    return { key: rule.key, name: rule.name, description: htmlToText(html) };
+  }
+
+  return { searchSecurityIssues, prGateStatus, listPrIssues, acceptIssue, getRule };
+}
+
+/** Drops tags and decodes the common entities without a regex (no backtracking). */
+export function htmlToText(html: string): string {
+  let text = '';
+  let inTag = false;
+  for (const char of html) {
+    if (char === '<') inTag = true;
+    else if (char === '>' && inTag) {
+      inTag = false;
+      text += ' ';
+    } else if (!inTag) text += char;
+  }
+  const decoded = text
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&amp;', '&');
+  return decoded
+    .split('\n')
+    .map((line) => line.split(' ').filter(Boolean).join(' '))
+    .filter(Boolean)
+    .join('\n');
 }
 
 function isAccepted(issue: SonarIssue): boolean {

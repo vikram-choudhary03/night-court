@@ -520,3 +520,36 @@ describe('listPrIssues', () => {
     await expect(api.listPrIssues(PROJECT, 0)).rejects.toThrow(RangeError);
   });
 });
+
+describe('getRule', () => {
+  const rule = (extra: Record<string, unknown>): Reply => ({
+    body: JSON.stringify({ rule: { key: 'python:S4790', name: 'Weak hashing', ...extra } }),
+  });
+
+  it('asks for the rule in the organization and returns plain text', async () => {
+    const { api, sonar } = client([
+      rule({
+        descriptionSections: [
+          { content: '<p>MD5 is   <code>weak</code>.</p>' },
+          { content: '<p>a &lt; b &amp;&amp; c</p>' },
+        ],
+      }),
+    ]);
+    expect(await api.getRule('python:S4790', 'my-org')).toEqual({
+      key: 'python:S4790',
+      name: 'Weak hashing',
+      description: 'MD5 is weak .\na < b && c',
+    });
+    expect(sonar.calls[0]?.url.pathname).toBe('/api/rules/show');
+    expect(sonar.calls[0]?.url.searchParams.get('organization')).toBe('my-org');
+  });
+
+  it.each([
+    [{ htmlDesc: '<b>html</b>' }, 'html'],
+    [{ mdDesc: 'markdown' }, 'markdown'],
+    [{}, ''],
+  ])('falls back across description fields %j', async (extra, expected) => {
+    const { api } = client([rule(extra)]);
+    expect((await api.getRule('python:S4790', 'o')).description).toBe(expected);
+  });
+});
