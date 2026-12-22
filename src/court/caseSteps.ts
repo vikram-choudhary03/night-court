@@ -176,7 +176,17 @@ async function attemptFix(
   const appeal = appealEvidence?.map((item) => item.summary).join('\n');
   const result = await ctx.fixLock(() =>
     ctx.ports.fix(
-      { case: courtCase, ruling, attempt, ...(appeal ? { appealEvidence: appeal } : {}) },
+      {
+        case: courtCase,
+        ruling,
+        attempt,
+        // An empty list is still an appeal: a gate can fail (coverage) without listing any issue.
+        ...(appeal === undefined
+          ? {}
+          : {
+              appealEvidence: appeal || 'The quality gate failed; SonarQube listed no new issues.',
+            }),
+      },
       { runId: ctx.runId, caseId: courtCase.id, log: (event) => ctx.journal.log(event) },
     ),
   );
