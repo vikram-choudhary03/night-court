@@ -1,0 +1,5 @@
+$ node repro.mjs
+A. write on the multi-tenant store itself: MemoryIdentityRequiredError
+A. new record id differs from the held one: true
+A. original still quarantined: true
+B. quarantined after update(): false
