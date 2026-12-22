@@ -18,7 +18,8 @@
     "court": "tsx src/cli/court.ts",
     "watch": "tsx src/cli/watch.ts",
     "report": "tsx src/cli/report.ts",
-    "sample-case": "tsx scripts/sample-case.ts"
+    "sample-case": "tsx scripts/sample-case.ts",
+    "notify": "tsx src/cli/notify.ts"
   },
   "dependencies": {
     "@future-agi/omega-core": "1.9.0",
