@@ -11,6 +11,7 @@ import {
   PrecedentNotFoundError,
   PrecedentStateError,
 } from './memory.js';
+import { stripSecrets } from './secrets.js';
 
 let dir: string;
 let memory: PrecedentMemory;
@@ -196,8 +197,10 @@ describe('overrule', () => {
     await memory.record(ruling(), subject());
     await memory.record(ruling({ caseId: 'AZ-2' }), subject({ id: 'AZ-2' }));
     await memory.ratify('P-1');
+    await memory.ratify('P-2');
     await memory.overrule('P-1', 'P-2');
-    expect(await search(memory, 'md5 cache key')).toHaveLength(0);
+    // Only the ratified winner remains in Omega's default recall.
+    expect(await search(memory, 'md5 cache key')).toHaveLength(1);
   });
 
   it('refuses an overruled winner and a second target', async () => {
@@ -211,6 +214,34 @@ describe('overrule', () => {
     await memory.record(ruling(), subject());
     await expect(memory.overrule('P-1', 'P-1')).rejects.toBeInstanceOf(PrecedentStateError);
     await expect(memory.overrule('P-1', 'P-7')).rejects.toBeInstanceOf(PrecedentNotFoundError);
+  });
+});
+
+describe('review regressions', () => {
+  it('redacts Sonar tokens and webhook URLs', () => {
+    const sonar = ['squ', '0123456789abcdef0123456789abcdef01234567'].join('_');
+    const slack = ['https://hooks.slack.com', 'services', 'T000', 'B000', 'xyz'].join('/');
+    const discord = ['https://discord.com/api', 'webhooks', '123', 'abc'].join('/');
+    const out = stripSecrets(`see ${sonar} and ${slack} and ${discord}`);
+    expect(out).not.toContain(sonar);
+    expect(out).not.toContain('T000');
+    expect(out).not.toContain('webhooks/123');
+  });
+
+  it('keeps one precedent when a re-run judge rewords its reasoning', async () => {
+    const memory = open();
+    const first = await memory.record(ruling(), subject());
+    const again = await memory.record(ruling({ reasoning: 'Worded another way.' }), subject());
+    expect(again.id).toBe(first.id);
+    expect(await memory.list()).toHaveLength(1);
+  });
+
+  it('refuses to let a pending precedent overrule a ratified one', async () => {
+    const memory = open();
+    await memory.record(ruling(), subject());
+    await memory.record(ruling({ caseId: 'case-2' }), subject());
+    await memory.ratify('P-1');
+    await expect(memory.overrule('P-1', 'P-2')).rejects.toBeInstanceOf(PrecedentStateError);
   });
 });
 

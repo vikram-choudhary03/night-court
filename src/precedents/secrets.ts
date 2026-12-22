@@ -12,6 +12,14 @@ const ASSIGNMENT =
 const TOKEN = /[^\s"'`,;()<>[\]{}=:@&?|]{8,}/g;
 
 const GITHUB_PREFIXES = ['ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_', 'github_pat_'];
+/** SonarQube user, project-analysis and global-analysis tokens. */
+const SONAR_PREFIXES = ['squ_', 'sqp_', 'sqa_'];
+/** Webhook URLs are credentials by themselves. */
+const WEBHOOK_PATHS = [
+  'hooks.slack.com/services/',
+  'discord.com/api/webhooks/',
+  'discordapp.com/api/webhooks/',
+];
 const AWS_PREFIXES = ['AKIA', 'ASIA', 'AGPA', 'AIDA', 'AROA'];
 const HEX = new Set('0123456789abcdefABCDEF');
 const B64 = new Set('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-');
@@ -49,8 +57,9 @@ function isJwt(token: string): boolean {
 
 /** True when a single delimiter-free token has the shape of a credential. */
 export function isSecretToken(token: string): boolean {
-  if (GITHUB_PREFIXES.some((p) => token.startsWith(p) && token.length >= p.length + 10))
-    return true;
+  const prefixes = [...GITHUB_PREFIXES, ...SONAR_PREFIXES];
+  if (prefixes.some((p) => token.startsWith(p) && token.length >= p.length + 10)) return true;
+  if (WEBHOOK_PATHS.some((path) => token.includes(path))) return true;
   if (token.startsWith('sk-') && token.length >= 23) return true;
   if (AWS_PREFIXES.some((p) => token.startsWith(p)) && token.length === 20 && isUpperAlnum(token)) {
     return true;

@@ -111,12 +111,8 @@ function idNumber(id: string): number {
 }
 
 function recordKeyOf(ruling: Ruling): string {
-  const material = JSON.stringify([
-    ruling.caseId,
-    ruling.verdict,
-    ruling.pattern,
-    ruling.reasoning,
-  ]);
+  // Reasoning is left out: a judge step re-run after a crash words it differently.
+  const material = JSON.stringify([ruling.caseId, ruling.verdict, ruling.pattern]);
   return createHash('sha256').update(material).digest('hex').slice(0, 24);
 }
 
@@ -276,6 +272,9 @@ export class PrecedentMemory {
       const newOne = PrecedentMemory.find(all, newId);
       if (newOne.stored.status === 'overruled') {
         throw new PrecedentStateError(`${newId} is overruled and cannot overrule ${oldId}`);
+      }
+      if (oldOne.stored.status === 'ratified' && newOne.stored.status !== 'ratified') {
+        throw new PrecedentStateError(`${newId} is not ratified and cannot overrule ${oldId}`);
       }
       const { overrules } = newOne.stored;
       if (overrules !== undefined && overrules !== oldId) {
