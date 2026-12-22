@@ -33,7 +33,11 @@ const LABELLED_SECRETS: readonly RegExp[] = [
 /** Long mixed-case alphanumeric runs: opaque keys. Lower-case hex (git SHAs) is left alone. */
 const OPAQUE = /[\w+=-]{32,}/g;
 
+/** The court's own run ids (`court-<timestamp>-<hex>`) are long and mixed-case but not secret. */
+const RUN_ID = /^court-\d{8}T\d{9}Z-[\da-f]{6}$/;
+
 function isOpaqueKey(run: string): boolean {
+  if (RUN_ID.test(run)) return false;
   return /[a-z]/.test(run) && /[A-Z]/.test(run) && /\d/.test(run);
 }
 

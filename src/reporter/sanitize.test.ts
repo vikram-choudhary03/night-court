@@ -55,6 +55,11 @@ describe('clean: review regressions', () => {
     expect(clean(text)).not.toContain(value);
   });
 
+  it('keeps a real court run id', () => {
+    const runId = 'court-20261222T163000123Z-0a1b2c';
+    expect(clean(`run ${runId}`)).toBe(`run ${runId}`);
+  });
+
   it('stays fast on a large hostile run', () => {
     const started = performance.now();
     clean('-eyJ'.repeat(64_000));
