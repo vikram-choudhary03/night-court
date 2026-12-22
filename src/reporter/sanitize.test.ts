@@ -55,6 +55,12 @@ describe('clean: review regressions', () => {
     expect(clean(text)).not.toContain(value);
   });
 
+  it('stays fast on a large hostile run', () => {
+    const started = performance.now();
+    clean('-eyJ'.repeat(64_000));
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
+
   it('redacts a quoted secret that straddles the length limit', () => {
     const text = `${' '.repeat(7_985)}password = "${value}"`;
     expect(clean(text)).not.toContain('hunter');

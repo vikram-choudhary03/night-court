@@ -18,7 +18,8 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /\bsq[pua]_[A-Fa-f0-9]{16,}/g,
   /\bAKIA[0-9A-Z]{16}/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
-  /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]+/g,
+  // Bounded repeats: clean() sees untruncated text, and open ones are quadratic on runs of '-eyJ'.
+  /\beyJ[\w-]{8,4096}\.[\w-]{8,4096}\.[\w-]+/g,
 ];
 
 /** Patterns whose first group (the label) is kept and the value replaced. */
