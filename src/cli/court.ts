@@ -1,9 +1,8 @@
-import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
-  createMockRunPorts,
-  createRealRunPorts,
+  MOCK_ROOT,
+  openRunPorts,
   runNight,
   type NightOptions,
   type NightResult,
@@ -20,9 +19,6 @@ export const COURT_USAGE = `Usage: npm run court -- [--new] [--mock-models] [--l
 
 A real run needs MODEL_PROVIDER, its API key, SONAR_TOKEN, SONAR_ORG, SONAR_TARGET_PROJECT,
 TARGET_REPO_DIR (a clean checkout) and TARGET_GH_REPO (owner/name). It opens and merges real PRs.`;
-
-/** Root of everything a mock run writes besides its event log. */
-const MOCK_ROOT = join('.omega', 'mock');
 
 export interface CourtCliDeps {
   readonly env?: NodeJS.ProcessEnv;
@@ -96,10 +92,7 @@ export async function courtMain(args: readonly string[], deps: CourtCliDeps = {}
       mock: options.mock,
       limit: options.limit,
       concurrency: options.concurrency,
-      open: async (manifest) =>
-        manifest.mock
-          ? createMockRunPorts(join(deps.mockRoot ?? MOCK_ROOT, manifest.runId))
-          : createRealRunPorts({ runId: manifest.runId, env }),
+      open: openRunPorts({ mockRoot: deps.mockRoot ?? MOCK_ROOT, env }),
     });
     out(describe(result));
     return result.status === 'finished' && result.failed > 0 ? 1 : 0;

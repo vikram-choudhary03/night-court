@@ -171,7 +171,7 @@ async function hearAll(ctx: CourtContext, concurrency: number): Promise<number> 
   return failed;
 }
 
-async function hasFinished(runDir: string): Promise<boolean> {
+export async function hasFinished(runDir: string): Promise<boolean> {
   return (await readEvents(runDir)).some((e) => e.type === 'run.finished');
 }
 

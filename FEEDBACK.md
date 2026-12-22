@@ -209,6 +209,16 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
 - **Severity:** minor.
 - **Evidence:** [`tirion-auto-held-reads/`](docs/feedback-evidence/tirion-auto-held-reads/)
 
+### T9. A compound first command fails with no permission choice to make
+
+- **Date / version:** 2026-12-22, Auto mode, P20 worktree.
+- **What happened:** one command chaining `git status`, `ls`, `cat` of config files (among them
+  `.env.example`) and `npm ci` failed with `permission_application_failed`: "Tirion could not prepare
+  a safe permission choice. Nothing changed, and an identical call fails the same way." The message
+  does not say which part it could not handle. Split into separate commands, the work ran.
+- **Workaround:** one purpose per command; leave `.env.example` out (T8).
+- **Severity:** minor.
+
 ## Omega
 
 ### O1. Quarantine helper's documented use is silently ignored
