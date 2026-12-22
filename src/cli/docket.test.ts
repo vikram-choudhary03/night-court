@@ -61,7 +61,20 @@ describe('docket commands, in order', () => {
     const args = ['--report', reportPath, '--allow-sample'];
     expect(await docketMain(args, deps)).toBe(0);
     expect(await docketMain(args, deps)).toBe(0);
-    expect(lines).toEqual(['Opened owner/repo#1', 'Already open: owner/repo#1']);
+    // The list may not show a new issue yet: the receipt beside the report still stops a second one.
+    const hidden = { ...github, listIssuesBy: () => Promise.resolve([]) };
+    expect(await docketMain(args, { ...deps, github: hidden })).toBe(0);
+    expect(lines).toEqual([
+      'Opened owner/repo#1',
+      'Already open: owner/repo#1',
+      'Already open: owner/repo#1',
+    ]);
+    expect(issues).toHaveLength(1);
+
+    writeFileSync(join(dir, 'site', 'docket-issue.json'), '{');
+    expect(await docketMain(args, deps)).toBe(1);
+    rmSync(join(dir, 'site', 'docket-issue.json'));
+    lines.length = 3;
   });
 
   it('approves ticked boxes from the event file', async () => {
