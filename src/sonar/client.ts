@@ -70,7 +70,12 @@ export interface SonarClient {
   listPrIssues(projectKey: string, prNumber: number): Promise<PrIssue[]>;
   searchSecurityIssues(projectKey: string, options?: SearchOptions): Promise<Case[]>;
   prGateStatus(projectKey: string, prNumber: number): Promise<GateStatus>;
-  acceptIssue(issueKey: string, comment: string): Promise<AcceptResult>;
+  /** With `projectKey`, refuses an issue that belongs to any other project. */
+  acceptIssue(
+    issueKey: string,
+    comment: string,
+    options?: { projectKey?: string },
+  ): Promise<AcceptResult>;
 }
 
 /** Removes trailing `/` characters without a regex (Sonar typescript:S8786, backtracking). */
@@ -197,7 +202,11 @@ export function createSonarClient(options: SonarClientOptions = {}): SonarClient
     return [...byKey.values()];
   }
 
-  async function acceptIssue(issueKey: string, comment: string): Promise<AcceptResult> {
+  async function acceptIssue(
+    issueKey: string,
+    comment: string,
+    { projectKey }: { projectKey?: string } = {},
+  ): Promise<AcceptResult> {
     if (!http.hasToken) throw new Error('acceptIssue needs SONAR_TOKEN to be set');
     const text = comment.trim();
     if (text === '') throw new Error('acceptIssue needs a non-empty comment');
@@ -211,6 +220,10 @@ export function createSonarClient(options: SonarClientOptions = {}): SonarClient
     );
     const issue = lookup.issues.find((i) => i.key === issueKey);
     if (issue === undefined) throw new Error(`Sonar issue ${issueKey} not found`);
+    const owner = issue.project ?? issue.component.split(':')[0];
+    if (projectKey !== undefined && owner !== projectKey) {
+      throw new Error(`Sonar issue ${issueKey} is not in project ${projectKey}`);
+    }
 
     let transitioned = false;
     if (!isAccepted(issue)) {

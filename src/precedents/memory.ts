@@ -300,6 +300,12 @@ export class PrecedentMemory {
     });
   }
 
+  /** The precedents recorded from one case's rulings, oldest id first. */
+  async findByCase(caseId: string): Promise<Precedent[]> {
+    const own = (await this.load()).filter((l) => l.stored.caseId === caseId);
+    return own.map((l) => toPrecedent(l.stored)).sort((a, b) => idNumber(a.id) - idNumber(b.id));
+  }
+
   /** Every precedent of this tenant, oldest id first. */
   async list(): Promise<Precedent[]> {
     const all = await this.load();
