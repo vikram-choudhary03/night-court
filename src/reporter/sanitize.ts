@@ -24,8 +24,8 @@ const SECRET_PATTERNS: readonly RegExp[] = [
 /** Patterns whose first group (the label) is kept and the value replaced. */
 const LABELLED_SECRETS: readonly RegExp[] = [
   /\b((?:Bearer|Basic) )[\w.~+/=-]{16,}/g,
-  /(https?:\/\/)[^/\s:@]{1,100}:[^/\s@]{1,100}(?=@)/g,
-  /((?:password|passwd|secret|token|api[_-]?key)[\w-]{0,40}["']?[ \t]{0,4}[:=][ \t]{0,4}["'])[^"'\n]{6,}(?=["'])/gi,
+  /([a-z][a-z0-9+.-]{0,20}:\/\/)[^/\s:@]{0,100}:[^/\s@]{1,100}(?=@)/gi,
+  /((?:password|passwd|secret|token|api[_-]?key)[\w-]{0,40}["']?[ \t]{0,4}[:=][ \t]{0,4}[bfru]{0,2}["'])[^"'\n]{6,}(?=["'])/gi,
   /\b([A-Z0-9_]{0,40}(?:KEY|TOKEN|SECRET|PASSWORD)=)[^\s"']{8,}/g,
 ];
 
@@ -36,11 +36,23 @@ function isOpaqueKey(run: string): boolean {
   return /[a-z]/.test(run) && /[A-Z]/.test(run) && /\d/.test(run);
 }
 
+/** `password: value` without quotes (YAML, env files, logs). */
+const UNQUOTED =
+  /((?:password|passwd|pwd|secret|token|api[_-]?key)[\w-]{0,40}[ \t]{0,4}[:=][ \t]{0,4})([^\s"',;]{8,})/gi;
+
+/** Keeps ordinary code such as `token = read_token()` or `secret = settings.secret`. */
+function redactUnquoted(match: string, label: string, value: string): string {
+  return /\d/.test(value) && !value.includes('(') ? `${label}${REDACTED}` : match;
+}
+
 export function clean(text: string): string {
-  let out = text.slice(0, MAX_TEXT).replace(INVISIBLE, '');
+  // Truncation comes last: cutting first can split a secret so that no pattern recognises it.
+  let out = text.replace(INVISIBLE, '');
   for (const pattern of SECRET_PATTERNS) out = out.replace(pattern, REDACTED);
   for (const pattern of LABELLED_SECRETS) out = out.replace(pattern, `$1${REDACTED}`);
-  return out.replace(OPAQUE, (run) => (isOpaqueKey(run) ? REDACTED : run));
+  out = out.replace(UNQUOTED, redactUnquoted);
+  out = out.replace(OPAQUE, (run) => (isOpaqueKey(run) ? REDACTED : run));
+  return out.slice(0, MAX_TEXT);
 }
 
 /** `clean`, collapsed to one line of at most `max` characters. */

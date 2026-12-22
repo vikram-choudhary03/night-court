@@ -41,6 +41,30 @@ describe('clean', () => {
   });
 });
 
+describe('clean: review regressions', () => {
+  // Built at runtime so that no file holds anything shaped like a credential.
+  const value = ['hunter', '2', 'hunter', '2'].join('');
+
+  it.each([
+    ['unquoted YAML', `password: ${value}`],
+    ['lower-case env', `api_key=${value}`],
+    ['spaced assignment', `SECRET_KEY = ${value}`],
+    ['byte string', `token = b"${value}"`],
+    ['database URL', `postgres://bob:${value}@db.example.com/x`],
+  ])('redacts %s', (_label, text) => {
+    expect(clean(text)).not.toContain(value);
+  });
+
+  it('redacts a quoted secret that straddles the length limit', () => {
+    const text = `${' '.repeat(7_985)}password = "${value}"`;
+    expect(clean(text)).not.toContain('hunter');
+  });
+
+  it.each(['token = read_token_v2()', 'secret = settings.secret'])('keeps code: %s', (code) => {
+    expect(clean(code)).toBe(code);
+  });
+});
+
 describe('oneLine', () => {
   it('collapses whitespace and truncates', () => {
     expect(oneLine(' a\n\n b ')).toBe('a b');
