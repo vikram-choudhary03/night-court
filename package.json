@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "court": "tsx src/cli/court.ts",
     "watch": "tsx src/cli/watch.ts",
-    "sample-case": "tsx scripts/sample-case.ts"
+    "sample-case": "tsx scripts/sample-case.ts",
+    "pull-the-plug": "tsx scripts/pull-the-plug.ts"
   },
   "dependencies": {
     "@future-agi/omega-core": "1.9.0",

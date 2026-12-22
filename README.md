@@ -37,6 +37,25 @@ Event logs are in `runs/<date>/<runId>/`, checkpoints in `.omega/runs/` (mock ru
 A case that fails is queued for a human and the night goes on; it is heard again by a later `--new`
 run only if no ruling was recorded for it.
 
+## Try the pull-the-plug test yourself
+
+```sh
+npm run pull-the-plug                        # 10 seeds, offline, about a minute
+npm run pull-the-plug -- --seeds 40          # more random moments
+npm run pull-the-plug -- --delay 0           # no mock delay: kills land inside the court's own writes
+```
+
+For each seed it starts `npm run court -- --new --mock-models` in a temporary directory, sends
+`SIGKILL` to the whole process group at a seeded random moment, restarts it with
+`npm run court -- --mock-models`, and checks that the night finishes, that no step is completed
+twice, that no branch gets a second pull request or merge, and that everything an unkilled run does
+happened exactly as there. It prints a table and exits 1 if any seed fails (the failed run's files
+are kept). "Mid-run" counts the kills that stopped an unfinished run.
+
+The mock models, SonarQube and GitHub are fakes, so this proves the court's resume logic, not the
+behaviour of the real services. `NIGHT_COURT_MOCK_DELAY_MS` slows each mocked call down so you can
+also close the terminal on a mock run by hand, and `NIGHT_COURT_MOCK_DIR` moves its files.
+
 ## Model providers
 
 Set `MODEL_PROVIDER` to choose the model backend (see `.env.example`):

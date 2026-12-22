@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findLatestRunDir, readEvents } from '../log/index.js';
 import { COURT_PID_FILE } from '../tui/source.js';
@@ -30,6 +30,20 @@ describe('npm run court', () => {
     expect(out[1]).toContain('already finished');
     const runDir = (await findLatestRunDir(runsRoot)) ?? '';
     await expect(readFile(join(runDir, 'minutes.md'), 'utf8')).resolves.toContain('issue-MOCK2');
+  });
+
+  it('takes the mock directory and delay from the environment', async () => {
+    const { deps, runsRoot } = await capture();
+    const dir = await mkdtemp(join(tmpdir(), 'nc-cli-mock-'));
+    const env = { NIGHT_COURT_MOCK_DIR: dir, NIGHT_COURT_MOCK_DELAY_MS: '1' };
+    const code = await courtMain(['--new', '--mock-models'], {
+      ...deps,
+      env,
+      mockRoot: undefined,
+    });
+    expect(code).toBe(0);
+    const runId = basename((await findLatestRunDir(runsRoot)) ?? '');
+    await expect(readFile(join(dir, runId, 'github.jsonl'), 'utf8')).resolves.toContain('merge');
   });
 
   it('starts over when the pid file is from a process that is gone', async () => {
