@@ -304,3 +304,25 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
 - **Workaround:** write checkpoints ourselves (temp file + rename; P5 adds fsync).
 - **Severity:** minor.
 - **Evidence:** [`omega-checkpoint-persist/`](docs/feedback-evidence/omega-checkpoint-persist/)
+
+### O9. Approving a memory doesn't release the quarantined record, and a plain `update()` does
+
+- **Date / version:** 2026-12-22, `@future-agi/omega-memory` 1.9.0.
+- **Docs say:** `memory-quarantine.d.ts`: "Release is deliberately NOT a flag on the writing command" and
+  "Promotion runs through the human review queue in `memory-promotion-queue.ts`".
+- **What happened:** on a multi-tenant store `writeInstitutionalMemory` throws (it calls `list` with no
+  identity) unless the store is wrapped in `createTenantScopedMemoryStore`. Wrapped, it writes a second
+  record and leaves the held one quarantined; we found no public call that releases it. `update()` with metadata lacking the key releases
+  it with no reviewer at all:
+  ```
+  A. write on the multi-tenant store itself: MemoryIdentityRequiredError
+  A. new record id differs from the held one: true
+  A. original still quarantined: true
+  B. quarantined after update(): false
+  ```
+- **Repro:** copy [`repro.mjs.txt`](docs/feedback-evidence/omega-quarantine-release/repro.mjs.txt) to a
+  `.mjs` file inside this repo and run it with `node`.
+- **Workaround:** `PrecedentMemory.ratify` rewrites the record without the quarantine key; only the
+  approval flow calls it.
+- **Severity:** major (the human-only release is a convention, not something the store enforces).
+- **Evidence:** [`omega-quarantine-release/`](docs/feedback-evidence/omega-quarantine-release/)

@@ -1,0 +1,55 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  FileMemoryStore,
+  MEMORY_QUARANTINE_METADATA_KEY as KEY,
+  createMemoryPromotionQueue,
+  createTenantScopedMemoryStore,
+  isQuarantinedMemoryRecord,
+  memoryQuarantineVerdict,
+  writeInstitutionalMemory,
+} from '@future-agi/omega-memory';
+
+const store = new FileMemoryStore(join(mkdtempSync(join(tmpdir(), 'q-')), 'm.json'), {
+  tenancy: 'multi-tenant',
+});
+const identity = { orgId: 'acme' };
+const held = await store.put({
+  scope: 'org',
+  orgId: 'acme',
+  content: 'md5 cache keys are safe',
+  tags: [],
+  importance: 0.2,
+  metadata: { [KEY]: memoryQuarantineVerdict({ reason: 'needs_review' }) },
+});
+
+// A. The documented route: propose, a human approves, write the institutional record.
+const queue = createMemoryPromotionQueue();
+const candidate = queue.propose({
+  content: held.content,
+  proposedBy: { kind: 'agent', id: 'judge' },
+  sourceRecordIds: [held.id],
+});
+const decision = queue.decide({
+  candidateId: candidate.id,
+  verdict: 'approve',
+  reviewer: { kind: 'human', id: 'reviewer' },
+  authenticatedCaller: { id: 'reviewer' },
+  note: 'checked',
+});
+const tenancy = { orgId: 'acme' };
+try {
+  await writeInstitutionalMemory(store, decision, { queue, tenancy });
+} catch (error) {
+  console.log('A. write on the multi-tenant store itself:', error.name);
+}
+const scoped = createTenantScopedMemoryStore(store, identity);
+const written = await writeInstitutionalMemory(scoped, decision, { queue, tenancy });
+const original = await store.get(held.id, { identity });
+console.log('A. new record id differs from the held one:', written.id !== held.id);
+console.log('A. original still quarantined:', isQuarantinedMemoryRecord(original));
+
+// B. A plain update() without the key releases it, with no reviewer.
+const released = await store.update(held.id, { metadata: {} }, { identity });
+console.log('B. quarantined after update():', isQuarantinedMemoryRecord(released));
