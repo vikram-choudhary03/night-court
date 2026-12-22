@@ -16,6 +16,10 @@ site/
 # Omega
 .omega/
 
+# Court run logs
+runs/*
+!runs/.gitkeep
+
 # Local planning notes (not published)
 .plan/
 

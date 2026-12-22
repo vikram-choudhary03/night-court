@@ -1,17 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
 import type { CourtEvent } from '../contracts/index.js';
 import type { ViewHost } from '../tui/app.js';
 import type { LiveWiring } from '../tui/source.js';
 import type { ViewState } from '../tui/state.js';
-import { courtMain } from './court.js';
 import { WATCH_USAGE, watchMain, type WatchCliDeps } from './watch.js';
-
-describe('court placeholder', () => {
-  it('distinguishes a new run from a resume', () => {
-    expect(courtMain(['--new'])).toContain('new run');
-    expect(courtMain([])).toContain('resuming');
-  });
-});
 
 function capture(extra: WatchCliDeps = {}) {
   const out: string[] = [];
@@ -82,10 +77,32 @@ describe('watch', () => {
     },
   );
 
-  it('says live tail follows P6 when nothing is wired', async () => {
+  it('prints a snapshot of the latest run and exits', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'nc-watch-'));
+    const runDir = join(root, '2026-12-22', 'snap');
+    await mkdir(runDir, { recursive: true });
+    const line = JSON.stringify({
+      ts: '2026-12-22T01:00:00Z',
+      runId: 'snap',
+      agent: 'system',
+      type: 'run.started',
+      summary: 'in session',
+      data: { totalCases: 4 },
+    });
+    await writeFile(join(runDir, 'events.jsonl'), `${line}\n`);
+    vi.stubEnv('NIGHT_COURT_RUNS_DIR', root);
+    const { out, deps } = capture();
+    await expect(watchMain([], deps)).resolves.toBe(0);
+    expect(out.join('\n')).toContain('case 0/4');
+    vi.unstubAllEnvs();
+  });
+
+  it('looks for runs under the runs root by default', async () => {
+    vi.stubEnv('NIGHT_COURT_RUNS_DIR', await mkdtemp(join(tmpdir(), 'nc-watch-')));
     const { err, deps } = capture();
     await expect(watchMain([], deps)).resolves.toBe(1);
-    expect(err.join('\n')).toContain('follows P6');
+    expect(err.join('\n')).toContain('No run directory');
+    vi.unstubAllEnvs();
   });
 
   it('follows the latest run once live wiring is given', async () => {

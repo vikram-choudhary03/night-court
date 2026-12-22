@@ -81,6 +81,22 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
 - **Severity:** major (the obvious "both tools" integration is unavailable to participants).
 - **Evidence:** none captured.
 
+### S5. `api/rules/show` returns no rule description to an anonymous caller
+
+- **Date / version:** 2026-12-22, SonarQube Cloud Free, Web API `api/rules/show`.
+- **Docs say:** not captured. We expected the public rule's description (`htmlDesc` or
+  `descriptionSections`).
+- **What happened:** HTTP 200 with name, severity, tags and impacts, but no description field at all:
+  ```
+  $ curl -s "https://sonarcloud.io/api/rules/show?key=python:S4790&organization=vikram-choudhary03"
+  {"rule":{"key":"python:S4790",...,"name":"Weak hashing algorithms should not be used",...}}
+  ```
+  Whether a token changes this is untested (none was available).
+- **Repro:** run the command above without a token and search the body for `Desc`.
+- **Workaround:** the Investigator gets the rule name alone when the description is empty.
+- **Severity:** minor.
+- **Evidence:** [`sonar-rules-show-anonymous/`](docs/feedback-evidence/sonar-rules-show-anonymous/)
+
 ## Tirion
 
 ### T1. Setup docs name a provider id the CLI doesn't have

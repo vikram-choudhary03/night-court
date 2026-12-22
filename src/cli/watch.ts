@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { findLatestRunDir, readEvents, tail } from '../log/index.js';
 import { renderScreen, startTerminalView, type ViewHost } from '../tui/app.js';
 import { createWatch, replayAll } from '../tui/controller.js';
 import {
@@ -15,7 +16,7 @@ const FIXTURE_DELAY_MS = 250;
 
 export const WATCH_USAGE = `Usage: npm run watch -- [--fixture] [--events <file>] [--delay <ms>] [--print]
 
-  (no flags)      follow the latest run in runs/ (live tail arrives with P6)
+  (no flags)      follow the latest run in runs/
   --fixture       replay the committed fixture run
   --events <file> replay this events.jsonl instead of the fixture
   --delay <ms>    pause between replayed events (default ${FIXTURE_DELAY_MS})
@@ -24,7 +25,7 @@ export const WATCH_USAGE = `Usage: npm run watch -- [--fixture] [--events <file>
 Press q or Esc to quit.`;
 
 export interface WatchCliDeps {
-  /** Live tail and latest-run lookup from src/log/ (P6). Until P6 merges there is none. */
+  /** Live tail and latest-run lookup; src/log/ by default. */
   readonly live?: LiveWiring;
   /** Where the interactive view runs; the terminal by default. */
   readonly startView?: () => ViewHost;
@@ -33,11 +34,16 @@ export interface WatchCliDeps {
   readonly err?: (text: string) => void;
 }
 
-/**
- * P6 follow-up: set this to `{ tail, latestRunDir }` imported from '../log/index.js' to turn on the
- * live view of the latest run.
- */
-export const LIVE_WIRING: LiveWiring | undefined = undefined;
+/** The live view of the latest run. */
+export const LIVE_WIRING: LiveWiring = { tail, latestRunDir: () => findLatestRunDir() };
+
+/** A printed screen is one snapshot: it reads the log once instead of following it. */
+const SNAPSHOT_WIRING: LiveWiring = {
+  latestRunDir: LIVE_WIRING.latestRunDir,
+  tail: async function* (runDir) {
+    yield* await readEvents(runDir);
+  },
+};
 
 interface WatchArgs {
   readonly fixture: boolean;
@@ -80,10 +86,7 @@ async function pickSource(
     const delayMs = interactive ? options.delayMs : 0;
     return fixtureSource(options.events ?? FIXTURE_EVENTS_PATH, { delayMs });
   }
-  const live = deps.live ?? LIVE_WIRING;
-  if (!live) {
-    return 'Live tail of the latest run is not wired yet (it follows P6). Try: npm run watch -- --fixture';
-  }
+  const live = deps.live ?? (interactive ? LIVE_WIRING : SNAPSHOT_WIRING);
   const runDir = await live.latestRunDir();
   return runDir ? liveSource(runDir, live.tail) : 'No run directory found under runs/.';
 }
