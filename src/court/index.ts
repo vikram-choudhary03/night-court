@@ -14,7 +14,7 @@ export { readCallLog, type MockCall } from './mockCalls.js';
 export { appendGithubLog, readGithubLog, type GithubEntry } from './mockGithub.js';
 export { eventKey, isOnceEvent } from './journal.js';
 export { createRealRunPorts, type RealPortsOptions } from './realPorts.js';
-export { MOCK_ROOT, openRunPorts, type OpenPortsOptions } from './openPorts.js';
+export { MOCK_ROOT, mockRunStore, openRunPorts, type OpenPortsOptions } from './openPorts.js';
 export { readLatestRun, newRunId, type RunManifest } from './runs.js';
 export type { NightSummary } from './reporter.js';
 export {

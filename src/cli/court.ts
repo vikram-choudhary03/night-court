@@ -1,11 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import {
-  openRunPorts,
-  runNight,
-  type NightOptions,
-  type NightResult,
-} from '../court/index.js';
+import { openRunPorts, runNight, type NightOptions, type NightResult } from '../court/index.js';
 import { resolveRunsRoot } from '../log/index.js';
 
 export const COURT_USAGE = `Usage: npm run court -- [--new] [--mock-models] [--limit <n>] [--concurrency <n>]

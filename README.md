@@ -59,7 +59,6 @@ worker` is not used: it drives agents, not our court workflow, so `npm run night
   `npm run night -- --once` from a scheduler of your choice.
 - Dry runs (`--mock-models`) use their own store, `.omega/mock/runs.sqlite`.
 
-
 ## Approving SAFE verdicts
 
 The court never accepts a finding itself. One click by a maintainer does it:

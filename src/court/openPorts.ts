@@ -1,7 +1,8 @@
 /** Builds the ports of a run from its manifest. The CLI and the MCP server open runs the same way. */
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { createMockRunPorts } from './mockPorts.js';
+import { createMockRunPorts, mockStoreRoot } from './mockPorts.js';
 import type { NightOptions } from './nightWorkflow.js';
 import { createRealRunPorts } from './realPorts.js';
 
@@ -29,4 +30,10 @@ export function openRunPorts({ mockRoot, env }: OpenPortsOptions): NightOptions[
       delayMs: mockEnv.NIGHT_COURT_MOCK_DELAY_MS ?? 0,
     });
   };
+}
+
+/** The case store of a run if it was a mock run; `undefined` for a real one. */
+export function mockRunStore(runId: string, env: NodeJS.ProcessEnv): string | undefined {
+  const root = join(MockEnvSchema.parse(env).NIGHT_COURT_MOCK_DIR ?? MOCK_ROOT, runId);
+  return existsSync(root) ? mockStoreRoot(root) : undefined;
 }

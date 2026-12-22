@@ -1,7 +1,8 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { courtMain } from './court.js';
 import { reportMain, REPORT_USAGE } from './report.js';
 
 let dir: string;
@@ -51,6 +52,25 @@ describe('npm run report', () => {
     const args = ['--out', site, '--store', join(dir, 'store'), '--precedents', precedents];
     expect(await run(args)).toBe(0);
     expect(await report('2026-12-20')).toMatchObject({ sample: false, runId: 'run-y' });
+  });
+
+  it('reads a mock run from its own store and marks the report as sample data', async () => {
+    vi.stubEnv('NIGHT_COURT_MOCK_DIR', join(dir, 'mock'));
+    const env = { NIGHT_COURT_RUNS_DIR: join(dir, 'runs') };
+    const court = await courtMain(['--new', '--mock-models'], {
+      env: { ...env, NIGHT_COURT_MOCK_DIR: join(dir, 'mock') },
+      out: () => undefined,
+    });
+    expect(court).toBe(0);
+    const site = join(dir, 'site');
+    expect(await run(['--out', site])).toBe(0);
+    const [date = ''] = await readdir(join(dir, 'runs')).then((all) =>
+      all.filter((name) => !name.endsWith('.json')),
+    );
+    expect(await report(date)).toMatchObject({
+      sample: true,
+      safeVerdicts: [{ sonarIssueKey: expect.any(String) as string }],
+    });
   });
 
   it('falls back to the sample only when asked', async () => {

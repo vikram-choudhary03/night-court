@@ -1,6 +1,7 @@
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { mockRunStore } from '../court/index.js';
 import { findLatestRunDir, resolveRunsRoot } from '../log/index.js';
 import {
   generateReport,
@@ -19,7 +20,7 @@ export const REPORT_USAGE = `Usage: npm run report -- [options]
   --fixture               report the committed sample run (marked as sample data)
   --fallback-fixture      use the sample run when runs/ holds no run
   --run <dir>             a run directory holding events.jsonl
-  --store <dir>           case store root (default .omega/runs)
+  --store <dir>           case store root (default .omega/runs; a mock run's own)
   --precedents <file>     JSON array of precedents
   --out <dir>             site root (default site); the report goes to <out>/<date>/
   --repo <owner/name>     repository of the fix PRs
@@ -63,8 +64,11 @@ async function inputsFor(values: Values): Promise<{ inputs: ReportInputs; sample
     if (runDir !== undefined) {
       const precedents =
         values.precedents === undefined ? [] : await loadPrecedents(values.precedents);
-      const inputs = await loadRunInputs({ runDir, storeRoot: values.store, precedents });
-      return { inputs, sample: false };
+      // A mock run keeps its cases apart from real ones, and its report is sample data.
+      const mockStore = mockRunStore(basename(runDir), process.env);
+      const storeRoot = values.store ?? mockStore;
+      const inputs = await loadRunInputs({ runDir, storeRoot, precedents });
+      return { inputs, sample: mockStore !== undefined };
     }
     if (!values['fallback-fixture']) throw new Error('no run found under runs/; try --fixture');
   }

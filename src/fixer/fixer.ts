@@ -98,9 +98,9 @@ function positiveInt(raw: string | undefined, fallback: number): number {
   return Number.isInteger(n) && n > 0 ? n : fallback;
 }
 
-/** Deterministic fake PR number for dry runs: 1000-9999, stable per case + attempt. */
-export function mockPrNumber(caseId: string, attempt: number): number {
-  const hex = createHash('sha256').update(`pr:${caseId}:${attempt}`).digest('hex').slice(0, 8);
+/** Deterministic fake PR number for dry runs: 1000-9999, stable per case. */
+export function mockPrNumber(caseId: string): number {
+  const hex = createHash('sha256').update(`pr:${caseId}`).digest('hex').slice(0, 8);
   return 1000 + (Number.parseInt(hex, 16) % 9000);
 }
 
@@ -384,7 +384,7 @@ async function mockFix(
   ) => Promise<unknown>,
 ): Promise<FixResult> {
   const saved = await deps.checkpoint.load();
-  const prNumber = saved.prNumber ?? mockPrNumber(input.case.id, input.attempt);
+  const prNumber = saved.prNumber ?? mockPrNumber(input.case.id);
   const tirionSessionId = saved.tirionSessionId ?? sessionIdFor(input.case.id, input.attempt);
   await deps.checkpoint.save({ tirionSessionId, prNumber });
   await emit('fix.pr_opened', `mock PR #${prNumber} for ${base.branch}`, {

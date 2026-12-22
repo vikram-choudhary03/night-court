@@ -239,7 +239,7 @@ describe('mock mode', () => {
     expect(a).toMatchObject({
       outcome: 'pr_opened',
       path: 'mock',
-      prNumber: mockPrNumber(CASE.id, 1),
+      prNumber: mockPrNumber(CASE.id),
     });
     expect(b.prNumber).toBe(a.prNumber);
     expect(a.prNumber).toBeGreaterThanOrEqual(1000);
