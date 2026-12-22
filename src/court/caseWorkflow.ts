@@ -191,7 +191,9 @@ export async function runCase(ctx: CourtContext, caseId: string): Promise<void> 
     });
   }
 
-  const agents = ctx.ports.createAgents(agentLog(ctx, courtCase.rule));
+  const agents = ctx.ports.createAgents(agentLog(ctx, courtCase.rule), (file) =>
+    ctx.cases.saveCaseFile(ctx.runId, file),
+  );
   const session: CaseSession = { ctx, courtCase, agents };
   let failure: { error: unknown } | undefined;
   const registry = new ToolRegistry();

@@ -1,5 +1,12 @@
 import type { CourtAgents, LogFn } from '../agents/index.js';
-import type { Case, CaseStep, FixAttempt, Precedent, Ruling } from '../contracts/index.js';
+import type {
+  Case,
+  CaseFile,
+  CaseStep,
+  FixAttempt,
+  Precedent,
+  Ruling,
+} from '../contracts/index.js';
 import type { FixInput } from '../fixer/index.js';
 import type { SimilarQuery } from '../precedents/index.js';
 import type { CaseStore, CheckpointStore, StepLedger } from '../store/index.js';
@@ -34,7 +41,7 @@ export interface VerifierPorts {
 export interface CourtPorts {
   /** The open security issues of the target project. */
   readonly docket: () => Promise<Case[]>;
-  readonly createAgents: (log: LogFn) => CourtAgents;
+  readonly createAgents: (log: LogFn, onMoreEvidence: (file: CaseFile) => unknown) => CourtAgents;
   readonly precedents: PrecedentPort;
   readonly fix: FixPortFn;
   readonly verifier: VerifierPorts;
