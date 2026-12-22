@@ -183,6 +183,14 @@ export async function runNight(options: NightOptions): Promise<NightResult> {
   if (latest && latestDir && (await pidFileAlive(join(latestDir, COURT_PID_FILE)))) {
     throw new CourtBusyError(latest.runId);
   }
+  // A dry run would take over the latest-run pointer and orphan an interrupted real run.
+  if (options.fresh && options.mock && latest && !latest.mock) {
+    if (!(latestDir && (await hasFinished(latestDir)))) {
+      throw new Error(
+        `the real run ${latest.runId} is unfinished; resume it before starting a mock run`,
+      );
+    }
+  }
   const [manifest, isNew] = await pickRun(options, now);
   const { runId } = manifest;
   if (!isNew && latestDir && (await hasFinished(latestDir))) {

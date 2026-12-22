@@ -241,4 +241,14 @@ describe('night workflow', () => {
     ).rejects.toThrow(CourtKilled);
     await expect(world.night({ mock: true })).rejects.toThrow('is real');
   });
+
+  it('does not let a fresh mock run orphan an unfinished real run', async () => {
+    const world = await makeWorld();
+    await expect(
+      world.night({ mock: false, boundary: killAt(1, 'intake', 'effect') }),
+    ).rejects.toThrow(CourtKilled);
+    const real = await readLatestRun(join(world.root, 'runs'));
+    await expect(world.night({ mock: true, fresh: true })).rejects.toThrow('is unfinished');
+    expect(await readLatestRun(join(world.root, 'runs'))).toEqual(real);
+  });
 });
