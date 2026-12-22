@@ -1,0 +1,355 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`fixture run > renders the pages as recorded > case 1`] = `
+"<!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8" />
+        <!-- No scripts, no inline styles, no third parties. -->
+        <meta
+          http-equiv="Content-Security-Policy"
+          content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'"
+        />
+        <meta name="referrer" content="no-referrer" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>case-1: MD5 used as a cache key in the HLS segment cache · 2026-12-22</title>
+        <link rel="stylesheet" href="../style.css" />
+      </head>
+      <body>
+        <p class="sample" role="note">
+      <strong>Sample data.</strong> This is the committed fixture run, not a real night.
+    </p>
+        <nav aria-label="Report">
+          <a class="brand" href="../index.html">⚖️ Night Court</a>
+          <a href="../precedents.html">Precedents</a>
+        </nav>
+        <main><header class="hero">
+      <p class="kicker">case-1 · python:S4790 · src/streamlink/stream/hls/cache.py:42</p>
+      <h1>MD5 used as a cache key in the HLS segment cache</h1>
+      <p class="tag safe">Ruled safe</p>
+    </header>
+    <section aria-labelledby="ruling-title" class="card safe">
+    <h2 id="ruling-title">⚖️ Ruling</h2>
+    <dl class="facts">
+      <div>
+    <dt>Outcome</dt>
+    <dd>Ruled safe</dd>
+  </div> <div>
+    <dt>Verdict</dt>
+    <dd>SAFE</dd>
+  </div>
+      <div>
+    <dt>Confidence</dt>
+    <dd>91%</dd>
+  </div>
+      <div>
+    <dt>Pattern</dt>
+    <dd>md5-cache-key</dd>
+  </div>
+      <div>
+    <dt>Precedents</dt>
+    <dd>P-1</dd>
+  </div>
+    </dl>
+    <p>MD5 here is a cache key, not a security control. Held for a human to accept.</p>
+  </section> <section aria-labelledby="links-title">
+    <h2 id="links-title">Proof</h2>
+    <ul>
+      <li><a href="https://sonarcloud.io/project/issues?id=vikram-choudhary03_streamlink&amp;open=AZsample-issue-0001" rel="noopener noreferrer">SonarQube issue</a></li>
+    </ul>
+  </section>
+    <section aria-labelledby="arguments-title">
+      <h2 id="arguments-title">Arguments</h2>
+      <div class="sides"><article class="side prosecution">
+    <h3>⚔️ Prosecution</h3>
+    <ul>
+      <li>The digest is computed with MD5, a broken hash, on attacker-influenced URLs.</li>
+    </ul>
+    
+    <p class="meta">Cites E1</p>
+  </article><article class="side defense">
+    <h3>🛡️ Defence</h3>
+    <ul>
+      <li>The digest only names cache files; no security decision depends on it.</li><li>A collision just causes a cache miss.</li>
+    </ul>
+    
+    <p class="meta">Cites E1</p>
+  </article></div>
+    </section>
+    <section aria-labelledby="evidence-title">
+    <h2 id="evidence-title">🔍 Evidence</h2>
+    <figure>
+    <figcaption>src/streamlink/stream/hls/cache.py, lines 41–43</figcaption>
+    <pre tabindex="0"><code>def cache_name(url: str) -&gt; str:
+    digest = hashlib.md5(url.encode()).hexdigest()
+    return f&quot;segment-{digest}&quot;</code></pre>
+  </figure>
+    <ul class="plain">
+            <li>
+        <p><strong>E1</strong> <span class="pill">caller</span> The only caller uses the digest as a file name inside the cache directory.</p>
+        
+      </li>
+          </ul>
+  </section>
+    <section aria-labelledby="timeline-title">
+      <h2 id="timeline-title">Court minutes</h2>
+      <ol class="timeline">
+        <li>
+              <time datetime="2026-12-21T22:00:02.000Z">22:00:02 UTC</time>
+              <strong>bailiff</strong> MD5 used as a cache key in the HLS segment cache
+            </li><li>
+              <time datetime="2026-12-21T22:00:13.000Z">22:00:13 UTC</time>
+              <strong>investigator</strong> Investigating
+            </li><li>
+              <time datetime="2026-12-21T22:00:53.000Z">22:00:53 UTC</time>
+              <strong>investigator</strong> Case file ready: callers, data flow and git history collected
+            </li><li>
+              <time datetime="2026-12-21T22:00:56.000Z">22:00:56 UTC</time>
+              <strong>prosecutor</strong> Arguing
+            </li><li>
+              <time datetime="2026-12-21T22:01:31.000Z">22:01:31 UTC</time>
+              <strong>prosecutor</strong> The digest is computed with MD5, a broken hash, on attacker-influenced URLs.
+            </li><li>
+              <time datetime="2026-12-21T22:01:35.000Z">22:01:35 UTC</time>
+              <strong>defender</strong> The digest only names cache files; no security decision depends on it and collisions just miss the cache.
+            </li><li>
+              <time datetime="2026-12-21T22:01:39.000Z">22:01:39 UTC</time>
+              <strong>judge</strong> Deliberating
+            </li><li>
+              <time datetime="2026-12-21T22:02:04.000Z">22:02:04 UTC</time>
+              <strong>judge</strong> MD5 here is a cache key, not a security control. Held for a human to accept.
+            </li>
+      </ol>
+    </section></main>
+        <footer>
+          Read-only report. Nothing here can change code or SonarQube: decisions are made on the
+          GitHub docket issue.
+        </footer>
+      </body>
+    </html> "
+`;
+
+exports[`fixture run > renders the pages as recorded > index 1`] = `
+"<!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8" />
+        <!-- No scripts, no inline styles, no third parties. -->
+        <meta
+          http-equiv="Content-Security-Policy"
+          content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'"
+        />
+        <meta name="referrer" content="no-referrer" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Night Court docket 2026-12-22</title>
+        <link rel="stylesheet" href="style.css" />
+      </head>
+      <body>
+        <p class="sample" role="note">
+      <strong>Sample data.</strong> This is the committed fixture run, not a real night.
+    </p>
+        <nav aria-label="Report">
+          <a class="brand" href="index.html">⚖️ Night Court</a>
+          <a href="precedents.html">Precedents</a>
+        </nav>
+        <main><header class="hero">
+      <p class="kicker">Morning docket · 2026-12-22</p>
+      <h1>2 fixes merged, 3 cases waiting for you.</h1>
+      <p class="pledge">Agents marked nothing safe on their own.</p>
+      <p><a class="cta" href="https://github.com/vikram-choudhary03/night-court/issues?q=is%3Aissue+docket">Decide on the GitHub docket issue</a></p>
+    </header>
+    <dl class="stats">
+    <div class="stat">
+    <dt>Cases heard</dt>
+    <dd>5</dd>
+    <dd class="note">of 5 on the docket</dd>
+  </div> <div class="stat">
+    <dt>Duration</dt>
+    <dd>19m</dd>
+    
+  </div>
+    <div class="stat">
+    <dt>Fixes merged</dt>
+    <dd>2</dd>
+    <dd class="note">all passed SonarQube</dd>
+  </div>
+    <div class="stat">
+    <dt>Hung juries</dt>
+    <dd>1</dd>
+    
+  </div> <div class="stat">
+    <dt>Cost</dt>
+    <dd>$1.36</dd>
+    <dd class="note">337,150 tokens</dd>
+  </div>
+    <div class="stat">
+    <dt>Restarts</dt>
+    <dd>1</dd>
+    <dd class="note">resumed from checkpoint</dd>
+  </div>
+  </dl> <section id="fixed" aria-labelledby="fixed-title">
+    <h2 id="fixed-title">Fixed <span class="count">2</span></h2>
+    <p class="intro">Merged only after SonarQube passed the pull request.</p>
+    <ul class="cards">
+          <li class="card fixed">
+    <p class="tag">Fixed</p>
+    <h3><a href="case/case-2.html">Plain HTTP request to an external playlist host</a></h3>
+    <p class="meta">
+    <code>python:S5332</code>
+    <span>HIGH</span>
+    <code>src/streamlink/plugins/playlist.py:88</code>
+  </p>
+    <p>External fetch over plain HTTP. Switch to HTTPS.</p>
+     <p class="links">
+    <a href="https://github.com/vikram-choudhary03/streamlink/pull/41" rel="noopener noreferrer">PR #41</a>
+    <a href="https://sonarcloud.io/summary/new_code?id=vikram-choudhary03_streamlink&amp;pullRequest=41" rel="noopener noreferrer">SonarQube result</a>
+  </p>
+  </li><li class="card fixed">
+    <p class="tag">Fixed</p>
+    <h3><a href="case/case-3.html">random.random() seeds a session nonce</a></h3>
+    <p class="meta">
+    <code>python:S2245</code>
+    <span>HIGH</span>
+    <code>src/streamlink/session/nonce.py:17</code>
+  </p>
+    <p>Security-relevant randomness must use the secrets module.</p>
+     <p class="links">
+    <a href="https://github.com/vikram-choudhary03/streamlink/pull/43" rel="noopener noreferrer">PR #43</a>
+    <a href="https://sonarcloud.io/summary/new_code?id=vikram-choudhary03_streamlink&amp;pullRequest=43" rel="noopener noreferrer">SonarQube result</a>
+  </p>
+  </li>
+        </ul>
+  </section><section id="needs-you" aria-labelledby="needs-you-title">
+    <h2 id="needs-you-title">Needs you <span class="count">1</span></h2>
+    <p class="intro">The court could not settle these.</p>
+    <ul class="cards">
+          <li class="card hung">
+    <p class="tag">Hung jury</p>
+    <h3><a href="case/case-4.html">TLS context allows protocol downgrade</a></h3>
+    <p class="meta">
+    <code>python:S4423</code>
+    <span>HIGH</span>
+    <code>src/streamlink/session/http.py:131</code>
+  </p>
+    <p>Still unsure after more evidence: sent to a human</p>
+     
+  </li>
+        </ul>
+  </section><section id="ruled-safe" aria-labelledby="ruled-safe-title">
+    <h2 id="ruled-safe-title">Ruled safe <span class="count">2</span></h2>
+    <p class="intro">A recommendation only. Each stays open in SonarQube until a human accepts it.</p>
+    <ul class="cards">
+          <li class="card safe">
+    <p class="tag">Ruled safe</p>
+    <h3><a href="case/case-1.html">MD5 used as a cache key in the HLS segment cache</a></h3>
+    <p class="meta">
+    <code>python:S4790</code>
+    <span>HIGH</span>
+    <code>src/streamlink/stream/hls/cache.py:42</code>
+  </p>
+    <p>MD5 here is a cache key, not a security control. Held for a human to accept.</p>
+    <p class="confidence">
+    Confidence <strong>91%</strong> · Precedent <strong>P-1</strong>
+  </p> 
+  </li><li class="card safe">
+    <p class="tag">Ruled safe</p>
+    <h3><a href="case/case-5.html">Plain HTTP request to 127.0.0.1 in the test server</a></h3>
+    <p class="meta">
+    <code>python:S5332</code>
+    <span>HIGH</span>
+    <code>tests/testserver.py:23</code>
+  </p>
+    <p>Localhost HTTP in test code. Held for a human to accept.</p>
+    <p class="confidence">
+    Confidence <strong>95%</strong> · Precedent <strong>P-2</strong>
+  </p> 
+  </li>
+        </ul>
+  </section>
+    <section id="precedents" aria-labelledby="precedents-title">
+    <h2 id="precedents-title">Precedents <span class="count">2</span></h2>
+    <ul class="plain">
+          <li>
+        <strong>P-1</strong> <span class="pill">ratified</span> MD5 that only names cache files, with no security decision behind it
+      </li><li>
+        <strong>P-2</strong> <span class="pill">pending</span> Plain HTTP to a loopback address inside test code
+      </li>
+        </ul>
+    <p><a href="precedents.html">All precedents</a></p>
+  </section></main>
+        <footer>
+          Read-only report. Nothing here can change code or SonarQube: decisions are made on the
+          GitHub docket issue.
+        </footer>
+      </body>
+    </html> "
+`;
+
+exports[`fixture run > renders the pages as recorded > precedents 1`] = `
+"<!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8" />
+        <!-- No scripts, no inline styles, no third parties. -->
+        <meta
+          http-equiv="Content-Security-Policy"
+          content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'"
+        />
+        <meta name="referrer" content="no-referrer" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Night Court precedents 2026-12-22</title>
+        <link rel="stylesheet" href="style.css" />
+      </head>
+      <body>
+        <p class="sample" role="note">
+      <strong>Sample data.</strong> This is the committed fixture run, not a real night.
+    </p>
+        <nav aria-label="Report">
+          <a class="brand" href="index.html">⚖️ Night Court</a>
+          <a href="precedents.html">Precedents</a>
+        </nav>
+        <main><header class="hero">
+      <p class="kicker">As of 2026-12-22</p>
+      <h1>Precedents</h1>
+    </header>
+    <div class="scroll" tabindex="0">
+          <table>
+            <caption>
+              Rulings the court may cite. Only ratified ones have been confirmed by a human.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Id</th>
+                <th scope="col">Rule</th>
+                <th scope="col">Pattern</th>
+                <th scope="col">Verdict</th>
+                <th scope="col">Status</th>
+                <th scope="col">Situation</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+        <th scope="row">P-1</th>
+        <td><code>python:S4790</code></td>
+        <td>md5-cache-key</td>
+        <td>SAFE</td>
+        <td><span class="pill">ratified</span></td>
+        <td>MD5 that only names cache files, with no security decision behind it</td>
+      </tr><tr>
+        <th scope="row">P-2</th>
+        <td><code>python:S5332</code></td>
+        <td>http-localhost</td>
+        <td>SAFE</td>
+        <td><span class="pill">pending</span></td>
+        <td>Plain HTTP to a loopback address inside test code</td>
+      </tr>
+            </tbody>
+          </table>
+        </div></main>
+        <footer>
+          Read-only report. Nothing here can change code or SonarQube: decisions are made on the
+          GitHub docket issue.
+        </footer>
+      </body>
+    </html> "
+`;

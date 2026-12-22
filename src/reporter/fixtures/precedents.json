@@ -1,0 +1,18 @@
+[
+  {
+    "id": "P-1",
+    "ruleKey": "python:S4790",
+    "pattern": "md5-cache-key",
+    "summary": "MD5 that only names cache files, with no security decision behind it",
+    "verdict": "SAFE",
+    "status": "ratified"
+  },
+  {
+    "id": "P-2",
+    "ruleKey": "python:S5332",
+    "pattern": "http-localhost",
+    "summary": "Plain HTTP to a loopback address inside test code",
+    "verdict": "SAFE",
+    "status": "pending"
+  }
+]

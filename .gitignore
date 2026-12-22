@@ -10,6 +10,9 @@ node_modules/
 dist/
 *.tsbuildinfo
 
+# Generated report site
+site/
+
 # Omega
 .omega/
 
