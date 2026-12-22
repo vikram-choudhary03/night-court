@@ -328,3 +328,23 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
   approval flow calls it.
 - **Severity:** major (the human-only release is a convention, not something the store enforces).
 - **Evidence:** [`omega-quarantine-release/`](docs/feedback-evidence/omega-quarantine-release/)
+
+### O10. `omega durable-task` has no time of day, and telemetry leaves a process behind
+
+- **Date / version:** 2026-12-22, `@future-agi/omega` 1.9.0 (CLI).
+- **Docs say:** recipe 41 schedules with `omega durable-task due-run` and `omega worker` (quote not
+  captured). The CLI's own notice: "Anonymous CLI/TUI product analytics and scrubbed crash reporting
+  are ON by default".
+- **What happened:** `cadence: "daily"` means 24 h after the last run, with no time of day or timezone;
+  a schedule that has never run is due at once and names its epoch after the current instant:
+  ```
+  "dueReason": "never_run", "nextEpochId": "a-20261222T090000Z"
+  ```
+  A one-off command also left a detached `omega` process and telemetry files in `$HOME/.omega`.
+- **Repro:** [`repro.sh`](docs/feedback-evidence/omega-cli-due-run/repro.sh); drop `OMEGA_TELEMETRY=0`
+  to see the telemetry.
+- **Workaround:** we compute the 22:00 IST slot ourselves and pass `lastRunAt` = slot minus 24 h, so
+  the epoch is the same for every caller that night; the run store's claim is then exactly-once. We run
+  the CLI with a minimal environment and `OMEGA_TELEMETRY=0`.
+- **Severity:** minor.
+- **Evidence:** [`omega-cli-due-run/`](docs/feedback-evidence/omega-cli-due-run/)
