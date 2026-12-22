@@ -16,6 +16,27 @@ Copy `.env.example` to `.env` and fill in your own keys. `.env` is git-ignored; 
 Rules for contributors and coding agents are in [AGENTS.md](AGENTS.md); the design is in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Running the court
+
+```sh
+npm run court -- --new --mock-models   # offline dry run: 3 mock cases, no network, no real repo
+npm run court                          # resume the latest run after a crash
+npm run watch                          # follow the latest run
+```
+
+A real run opens and **merges** pull requests on `TARGET_GH_REPO`. It needs `MODEL_PROVIDER`
+(not `mock`) and its key, `SONAR_TOKEN`, `SONAR_ORG`, `SONAR_TARGET_PROJECT`, `TARGET_REPO_DIR`
+(a clean checkout of the target, on its base branch) and `TARGET_GH_REPO` (`owner/name`), plus
+`tirion` and an authenticated `gh`. The three-case run, with `.env` filled in:
+
+```sh
+set -a; . ./.env; set +a; npm run court -- --new --limit 3
+```
+
+Event logs are in `runs/<date>/<runId>/`, checkpoints in `.omega/runs/` (mock runs: `.omega/mock/`).
+A case that fails is queued for a human and the night goes on; it is heard again by a later `--new`
+run only if no ruling was recorded for it.
+
 ## Model providers
 
 Set `MODEL_PROVIDER` to choose the model backend (see `.env.example`):

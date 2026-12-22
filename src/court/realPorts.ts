@@ -32,6 +32,8 @@ export interface RealPortsOptions {
   /** For tests; defaults to the real network. */
   readonly fetch?: FetchLike;
   readonly minIntervalMs?: number;
+  /** Sonar response cache; defaults to the client's own, `false` turns it off. */
+  readonly cacheRoot?: string | false;
 }
 
 export function createRealRunPorts(options: RealPortsOptions): {
@@ -51,6 +53,7 @@ export function createRealRunPorts(options: RealPortsOptions): {
     token: settings.SONAR_TOKEN,
     runId: options.runId,
     ...(options.fetch ? { fetch: options.fetch } : {}),
+    ...(options.cacheRoot === undefined ? {} : { cacheRoot: options.cacheRoot }),
     ...(options.minIntervalMs === undefined ? {} : { minIntervalMs: options.minIntervalMs }),
   });
   const repo = createRepoReader(settings.TARGET_REPO_DIR);

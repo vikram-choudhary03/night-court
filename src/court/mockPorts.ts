@@ -53,17 +53,21 @@ export const MOCK_DOCKET: readonly Case[] = [
 
 const reply = (value: unknown) => (): string => JSON.stringify(value);
 
+/** The canned ruling for a file; any other file is UNSURE. */
+const MOCK_RULINGS = [
+  { file: 'src/fetch.py', verdict: 'EXPLOITABLE', pattern: 'http-external', confidence: 0.9 },
+  { file: 'src/cache.py', verdict: 'SAFE', pattern: 'md5-cache-key', confidence: 0.9 },
+];
+const MOCK_UNSURE = { verdict: 'UNSURE', pattern: 'random-non-security', confidence: 0.5 };
+
 function judgeReply(prompt: string): string {
-  const [verdict, pattern, confidence] = prompt.includes('src/fetch.py')
-    ? ['EXPLOITABLE', 'http-external', 0.9]
-    : prompt.includes('src/cache.py')
-      ? ['SAFE', 'md5-cache-key', 0.9]
-      : ['UNSURE', 'random-non-security', 0.5];
+  const found = MOCK_RULINGS.find((r) => prompt.includes(r.file));
+  const { verdict, pattern, confidence } = found ?? MOCK_UNSURE;
   return JSON.stringify({
     verdict,
     pattern,
     confidence,
-    reasoning: `mock ruling: ${String(verdict)}`,
+    reasoning: `mock ruling: ${verdict}`,
     citedPrecedents: [],
   });
 }
