@@ -195,6 +195,20 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
 - **Severity:** minor (costs a retry each time).
 - **Evidence:** [`tirion-auto-held-discards/`](docs/feedback-evidence/tirion-auto-held-discards/)
 
+### T8. Auto mode holds reading `.env.example` and removing a test's own output
+
+- **Date / version:** 2026-12-22, Tirion 0.5.0.983+a793bae22837, Auto mode, subagent.
+- **Docs say:** not captured.
+- **What happened:** a read-only command that included `cat .env.example` (the committed, keyless
+  template) was held as "May read or change a credential or other secret file". Later
+  `rm -r src/reporter/__snapshots__`, a directory the session's own test run had just written, was held
+  as "Discards uncommitted or untracked work this session didn't make".
+- **Repro:** in Auto mode, `cat .env.example`; or run Vitest to create new snapshots, then remove the
+  snapshot directory.
+- **Workaround:** leave `.env.example` out of the command; refresh snapshots with `vitest -u`.
+- **Severity:** minor.
+- **Evidence:** [`tirion-auto-held-reads/`](docs/feedback-evidence/tirion-auto-held-reads/)
+
 ## Omega
 
 ### O1. Quarantine helper's documented use is silently ignored

@@ -480,6 +480,38 @@ describe('issueToCase', () => {
   });
 });
 
+describe('acceptIssue project guard', () => {
+  const found = (issue: Record<string, unknown>): Reply => ({
+    body: JSON.stringify({
+      paging: { pageIndex: 1, pageSize: 100, total: 1 },
+      issues: [{ key: ISSUE, rule: 'x:S1', message: 'm', issueStatus: 'ACCEPTED', ...issue }],
+    }),
+  });
+
+  it.each([
+    ['project field', { project: 'other', component: `${PROJECT}:a.py` }],
+    ['component prefix', { component: 'other:a.py' }],
+  ])('refuses an issue of another project (%s) without writing', async (_name, issue) => {
+    const { api, sonar } = client([found(issue)], { token: TEST_TOKEN });
+    await expect(api.acceptIssue(ISSUE, COMMENT, { projectKey: PROJECT })).rejects.toThrow(
+      'not in project',
+    );
+    expect(sonar.calls.map((c) => c.method)).toEqual(['GET']);
+  });
+
+  it('allows an issue of the configured project', async () => {
+    const envelope = found({ component: `${PROJECT}:a.py` }) as { body: string };
+    const added = JSON.parse(envelope.body) as { issues: unknown[] };
+    const { api } = client([envelope, { body: JSON.stringify({ issue: added.issues[0] }) }], {
+      token: TEST_TOKEN,
+    });
+    await expect(api.acceptIssue(ISSUE, COMMENT, { projectKey: PROJECT })).resolves.toMatchObject({
+      transitioned: false,
+      commented: true,
+    });
+  });
+});
+
 describe('listPrIssues', () => {
   it('pages through unresolved PR issues without caching', async () => {
     const { api, sonar } = client([
