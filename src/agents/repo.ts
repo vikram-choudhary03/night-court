@@ -62,17 +62,28 @@ export interface RepoReader {
   listCallers(symbol: string): Promise<SearchResult>;
 }
 
+const SECRET_DIRS: ReadonlySet<string> = new Set(['.aws', '.ssh', '.gnupg']);
+const SECRET_NAMES: ReadonlySet<string> = new Set([
+  '.env',
+  '.envrc',
+  '.netrc',
+  '.npmrc',
+  '.pypirc',
+  '.git-credentials',
+]);
+const SECRET_PREFIXES = ['id_rsa', 'id_ed25519', 'id_ecdsa', 'id_dsa'];
+const SECRET_SUFFIXES = ['.env', '.pem', '.key', '.p12', '.pfx'];
+
 /** Files that commonly hold credentials are never read, so they cannot reach a prompt or transcript. */
 export function isSecretPath(path: string): boolean {
-  const name = basename(path).toLowerCase();
+  const lower = path.toLowerCase();
+  const name = basename(lower);
   return (
-    name === '.env' ||
+    lower.split('/').some((part) => SECRET_DIRS.has(part)) ||
+    SECRET_NAMES.has(name) ||
     name.startsWith('.env.') ||
-    name === '.netrc' ||
-    name === '.npmrc' ||
-    name === '.pypirc' ||
-    name.endsWith('.pem') ||
-    name.endsWith('.key')
+    SECRET_PREFIXES.some((prefix) => name.startsWith(prefix)) ||
+    SECRET_SUFFIXES.some((suffix) => name.endsWith(suffix))
   );
 }
 
@@ -175,7 +186,7 @@ export function createRepoReader(rootDir: string, options: RepoReaderOptions = {
       const path = dir === '' ? entry.name : `${dir}/${entry.name}`;
       if (entry.isDirectory()) {
         if (!SKIPPED_DIRS.has(entry.name)) yield* walk(root, path);
-      } else if (entry.isFile() && !isSecretPath(entry.name)) {
+      } else if (entry.isFile() && !isSecretPath(path)) {
         yield path;
       }
     }

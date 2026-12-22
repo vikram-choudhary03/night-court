@@ -6,6 +6,7 @@ import {
   callsSymbol,
   createRepoReader,
   isIdentifier,
+  isSecretPath,
   MAX_MATCHES,
   MAX_READ_LINES,
 } from './repo.js';
@@ -53,6 +54,27 @@ describe('confinement', () => {
   it('never searches through symlinks, secrets or dependencies', async () => {
     const found = await createRepoReader(root).search('cache_key(');
     expect([...new Set(found.matches.map((m) => m.file))]).toEqual(['src/cache.py']);
+  });
+});
+
+describe('isSecretPath', () => {
+  it.each([
+    '.env',
+    '.envrc',
+    'config/prod.env',
+    '.git-credentials',
+    'deploy/id_rsa',
+    'id_ed25519.pub',
+    '.aws/credentials',
+    'home/.ssh/config',
+    'certs/client.p12',
+    'certs/client.PFX',
+  ])('refuses %s', (path) => {
+    expect(isSecretPath(path)).toBe(true);
+  });
+
+  it.each(['src/cache.py', 'docs/environment.md', 'src/keys.py'])('allows %s', (path) => {
+    expect(isSecretPath(path)).toBe(false);
   });
 });
 
