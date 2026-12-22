@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeLatestRun } from '../court/runs.js';
+import { CourtLogger } from '../log/index.js';
 import { courtMain } from './court.js';
 import { NIGHT_USAGE, nightMain, type NightCliDeps } from './night.js';
 
@@ -55,7 +56,18 @@ describe('npm run night', () => {
       mock: false,
       createdAt: '2026-12-21T16:30:00Z',
     });
-    await expect(nightMain(['--once', '--concurrency', '2'], deps)).resolves.toBe(0);
+    const finishing: NightCliDeps = {
+      ...deps,
+      court: async (args) => {
+        calls.push(args);
+        if (!args.includes('--new')) {
+          const logger = await CourtLogger.open({ runId: 'court-old', runsRoot });
+          await logger.log({ agent: 'bailiff', type: 'run.finished', summary: 'done' });
+        }
+        return 0;
+      },
+    };
+    await expect(nightMain(['--once', '--concurrency', '2'], finishing)).resolves.toBe(0);
     expect(calls).toEqual([
       ['--concurrency', '2'],
       ['--new', '--concurrency', '2'],
@@ -63,6 +75,17 @@ describe('npm run night', () => {
     calls.length = 0;
     await nightMain(['--once', '--mock-models'], deps);
     expect(calls).toEqual([['--new', '--mock-models']]);
+  });
+
+  it('starts no new run while the earlier one stays unfinished', async () => {
+    const { deps, calls, runsRoot } = await capture();
+    await writeLatestRun(runsRoot, {
+      runId: 'court-old',
+      mock: false,
+      createdAt: '2026-12-21T16:30:00Z',
+    });
+    await expect(nightMain(['--once'], deps)).resolves.toBe(1);
+    expect(calls).toEqual([[]]);
   });
 
   it('exits 1 when the court or the claim fails', async () => {

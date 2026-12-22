@@ -64,13 +64,19 @@ function launcher(options: NightArgs, deps: NightCliDeps): () => Promise<number>
   const mock = options['mock-models'];
   const shared = [...(mock ? ['--mock-models'] : []), ...flag('concurrency', options.concurrency)];
   const fresh = ['--new', ...shared, ...flag('limit', options.limit)];
-  return async () => {
+  const unfinished = async (): Promise<boolean> => {
     const latest = await readLatestRun(runsRoot);
+    if (latest === undefined || latest.mock !== mock) return false;
+    const dir = await findRunDir(runsRoot, latest.runId);
+    const events = dir === undefined ? [] : await readEvents(dir);
+    return !events.some((e) => e.type === 'run.finished');
+  };
+  return async () => {
     let resumed = 0;
-    if (latest !== undefined && latest.mock === mock) {
-      const dir = await findRunDir(runsRoot, latest.runId);
-      const events = dir === undefined ? [] : await readEvents(dir);
-      if (!events.some((e) => e.type === 'run.finished')) resumed = await court(shared);
+    if (await unfinished()) {
+      resumed = await court(shared);
+      // Still unfinished: a new run would hear its cases again.
+      if (await unfinished()) return resumed || 1;
     }
     const started = await court(fresh);
     return started || resumed;

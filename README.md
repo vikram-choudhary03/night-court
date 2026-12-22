@@ -51,7 +51,8 @@ worker` is not used: it drives agents, not our court workflow, so `npm run night
 
 - A night may start from 22:00 to 04:00 IST. A worker started later waits for the next 22:00.
 - A night is started at most once. If the court fails or the machine dies, resume it with
-  `npm run court`; otherwise the next night finishes it before starting its own.
+  `npm run court`; otherwise the next night finishes it before starting its own, and starts no new
+  run while it stays unfinished.
 - If another court process is running at 22:00, that night's court does not start.
 - Nothing is installed on the machine. Keep `npm run night` running (for example in `tmux`), or call
   `npm run night -- --once` from a scheduler of your choice.
