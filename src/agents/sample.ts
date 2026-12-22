@@ -153,7 +153,7 @@ export async function runSampleCase(options: SampleOptions = {}): Promise<Sample
       createModel(role, config, { maxTokens: 4096, mockScript: SAMPLE_MOCK_SCRIPT }),
     ruleDescription: async (key) => {
       const rule = await sonar.getRule(key, settings.SONAR_ORG ?? DEFAULT_ORG);
-      return `${rule.name}. ${rule.description}`.slice(0, 4000);
+      return `${rule.name}. ${rule.description}`.trim().slice(0, 4000);
     },
   });
 
