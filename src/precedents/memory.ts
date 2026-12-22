@@ -300,6 +300,11 @@ export class PrecedentMemory {
     });
   }
 
+  /** Ids of the cases that already have a recorded ruling (any status). */
+  async ruledCaseIds(): Promise<Set<string>> {
+    return new Set((await this.load()).map((l) => l.stored.caseId));
+  }
+
   /** Every precedent of this tenant, oldest id first. */
   async list(): Promise<Precedent[]> {
     const all = await this.load();
