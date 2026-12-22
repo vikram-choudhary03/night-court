@@ -59,6 +59,36 @@ worker` is not used: it drives agents, not our court workflow, so `npm run night
   `npm run night -- --once` from a scheduler of your choice.
 - Dry runs (`--mock-models`) use their own store, `.omega/mock/runs.sqlite`.
 
+## Approving SAFE verdicts
+
+The court never accepts a finding itself. One click by a maintainer does it:
+
+1. `npm run report -- ...` writes `site/<date>/report.json`.
+2. `GITHUB_TOKEN=$(gh auth token) npm run docket -- --report site/<date>/report.json` opens the issue
+   "Docket: night of <date>" with one checkbox per SAFE verdict (a second run opens nothing).
+3. Tick a box. [`approve.yml`](.github/workflows/approve.yml) accepts the issue in SonarQube with the
+   court's reasoning as a comment and replies on the docket.
+4. On the court machine (where `.omega/precedents/` lives):
+   `GITHUB_TOKEN=$(gh auth token) npm run ratify -- --issue <n>` ratifies the precedents.
+
+Only users with write access count, only dockets opened by the repository owner (or `DOCKET_AUTHOR`)
+for `vikram-choudhary03_streamlink` (or `DOCKET_SONAR_PROJECT`) are honoured, and unticking does not
+undo. Anyone with write access can edit a docket's text, including which issue a box points to, so
+write access is the trust boundary; issues outside the configured Sonar project are refused.
+
+### First run after merging (the workflow only runs from `main`)
+
+1. Add the Actions secret `SONAR_TOKEN` (a token with "Administer Issues" on the target project;
+   the token CI uses for analysis may not have it).
+2. Open a docket from the sample run, whose issue keys do not exist in SonarQube, so nothing can be
+   accepted (`GITHUB_TOKEN` set as above):
+   `npm run report -- --fixture`, then
+   `npm run docket -- --report site/<date>/report.json --allow-sample`.
+3. Tick one box. Expect a red "Approve docket" run and a reply "Not accepted ... not found". That
+   proves the trigger, the permission check, the secret and the reply. Close the issue.
+4. With a real night's report, open the docket, tick one box, check the issue in SonarQube is
+   Accepted with the comment, then run `npm run ratify`.
+
 ## Model providers
 
 Set `MODEL_PROVIDER` to choose the model backend (see `.env.example`):

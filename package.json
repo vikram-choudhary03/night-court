@@ -20,7 +20,10 @@
     "report": "tsx src/cli/report.ts",
     "sample-case": "tsx scripts/sample-case.ts",
     "notify": "tsx src/cli/notify.ts",
-    "night": "tsx src/cli/night.ts"
+    "night": "tsx src/cli/night.ts",
+    "docket": "tsx src/cli/docket.ts",
+    "approve": "tsx src/cli/approve.ts",
+    "ratify": "tsx src/cli/ratify.ts"
   },
   "dependencies": {
     "@future-agi/omega": "1.9.0",

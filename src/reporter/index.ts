@@ -16,3 +16,11 @@ export {
 } from './schema.js';
 export { loadFixtureInputs } from './fixture.js';
 export { clean, oneLine } from './sanitize.js';
+export {
+  createDocketIssue,
+  inert,
+  parseDocket,
+  renderDocketIssue,
+  type Docket,
+  type DocketBox,
+} from './issue.js';
