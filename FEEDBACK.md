@@ -111,6 +111,25 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
 - **Severity:** minor.
 - **Evidence:** [`sonar-rules-show-anonymous/`](docs/feedback-evidence/sonar-rules-show-anonymous/)
 
+### S6. The scanner's 403 does not say what is wrong with the token
+
+- **Date / version:** 2026-12-23, sonar-scanner-cli 8.5.0 (`sonarqube-scan-action` v9.0.0), SonarQube
+  Cloud Free.
+- **Docs say:** not captured.
+- **What happened:** the CI scan fails in three attempts, with a token that was stored two days earlier
+  and worked the day before:
+  ```
+  ERROR Failed to query JRE metadata: GET https://api.sonarcloud.io/analysis/jres?... failed with HTTP 403
+  Forbidden. Please check the property sonar.token or the environment variabl[e ...]
+  ```
+  The cause is not confirmed. The message does not say whether the token is expired, revoked or lacks a
+  permission, and it fails while fetching a Java runtime, which looks unrelated to authentication.
+- **Repro:** not reproduced outside this repository.
+- **Workaround:** create a new token and update the `SONAR_TOKEN` secret.
+- **Suggestion:** say why the token was refused (expired, revoked, missing permission).
+- **Severity:** major (no analysis, so no quality gate on the pull request).
+- **Evidence:** [`sonar-scanner-403/`](docs/feedback-evidence/sonar-scanner-403/)
+
 ## Tirion
 
 ### T1. Setup docs name a provider id the CLI doesn't have

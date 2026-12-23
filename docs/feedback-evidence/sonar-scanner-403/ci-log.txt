@@ -1,0 +1,10 @@
+GitHub Actions, vikram-choudhary03/night-court, PR #28, 2026-12-23. Trimmed; no secrets.
+Repository secret SONAR_TOKEN last set 2026-12-21T18:22:45Z. The same job passed on main on 2026-12-22.
+
+run 51255487742 (head 7301074)
+  05:23:39.533 ERROR Failed to query JRE metadata: GET https://api.sonarcloud.io/analysis/jres?os=linux&arch=x86_64 failed with HTTP 403 Forbidden. Please check the property sonar.token or the environment variabl[e ...]
+  Action failed: sonar-scanner-cli/8.5.0-build.16571 failed with exit code 1
+
+run 51255905066 (head cc8a352), attempt 1 (05:26) and attempt 2 (05:29)
+  Test Files  66 passed (66)
+  ERROR Failed to query JRE metadata: ... failed with HTTP 403 Forbidden.
