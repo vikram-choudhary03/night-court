@@ -1,0 +1,94 @@
+---
+/**
+ * Shared page frame: a sticky ledger header (stamp mark + Night Court, run date), a one-line
+ * promise strip, the sample-data banner when needed, and a footer. Static only: no inline scripts
+ * or styles, so the strict CSP holds.
+ *
+ * Props: title (tab title), date? (YYYY-MM-DD run date), sample? (show the sample banner).
+ * Links inside pages should be built with `rel(Astro.url, 'case/x.html')` from lib/paths.ts.
+ */
+import { ShieldCheck } from '@lucide/astro';
+import { longDate } from '../../../src/reporter/layout.js';
+import { rel } from '../lib/paths';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  date?: string;
+  sample?: boolean;
+}
+
+const { title, date, sample = false } = Astro.props;
+const home = rel(Astro.url, 'index.html');
+const precedents = rel(Astro.url, 'precedents.html');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light" />
+    <meta name="description" content="What the Night Court agents did overnight, and what needs you." />
+    <title>{title}</title>
+  </head>
+  <body class="flex min-h-dvh flex-col">
+    <a
+      href="#main"
+      class="sr-only rounded-md bg-stamp px-4 py-2 text-sm text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50"
+      >Skip to the report</a
+    >
+    <header class="sticky top-0 z-40 border-b border-rule bg-paper/95 backdrop-blur-[6px]">
+      <div class="page flex h-14 items-center gap-4">
+        <a href={home} class="press inline-flex items-center gap-2.5 rounded-md text-ink no-underline">
+          <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" class="shrink-0 -rotate-3 text-stamp">
+            <rect x="1.5" y="1.5" width="23" height="23" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"></rect>
+            <path d="M6 19.5h9M8.2 12.6l5.4-5.4M10.6 15l5.4-5.4M9.4 13.8l2.4-2.4M14.8 8.4l2.4 2.4M12.6 12.6l5.9 5.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+          <span class="wide text-[19px] font-semibold tracking-[-0.01em]">Night Court</span>
+        </a>
+        {
+          date !== undefined && (
+            <span class="hidden items-center gap-1.5 text-[13px] text-pencil md:inline-flex">
+              <span class="size-2 rounded-full bg-faint" aria-hidden="true" />
+              Court adjourned · <time datetime={date} class="num">{longDate(date)}</time>
+            </span>
+          )
+        }
+        <a href={precedents} class="press ml-auto rounded-md px-2 py-1 text-[14px] font-medium text-ink-2 no-underline hover:text-ink">
+          Precedents
+        </a>
+      </div>
+    </header>
+    <p class="border-b border-rule-soft bg-leaf">
+      <span class="page flex items-center gap-2 py-1.5 text-[12.5px] text-pencil">
+        <ShieldCheck size={14} stroke-width={2} class="shrink-0 text-stamp" aria-hidden="true" />
+        Agents recommend, you decide. Nothing gets closed without your click.
+      </span>
+    </p>
+    {
+      sample && (
+        <p role="note" class="border-b border-checking/30 bg-checking-wash py-2 text-center text-sm text-checking">
+          <strong class="font-semibold">Sample data.</strong> This is the committed fixture run, not a
+          real night.
+        </p>
+      )
+    }
+
+    <main id="main" class="flex-1">
+      <slot />
+    </main>
+
+    <footer class="page mt-24 mb-10">
+      <div class="flex flex-col gap-2 border-t border-rule pt-6 text-sm text-pencil sm:flex-row sm:items-center sm:justify-between">
+        <p>Filed by Agent Reporter · Built with Tirion · Running on Omega · Gated by SonarQube</p>
+        <a class="link-quiet" href={precedents}>Precedents</a>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,132 @@
+---
+/**
+ * Past rulings the court may cite. Only ratified ones have been confirmed by a person; a pending
+ * one is the court's own suggestion and counts for less.
+ */
+import { ArrowLeft } from '@lucide/astro';
+import Base from '../layouts/Base.astro';
+import { rel } from '../lib/paths';
+import { getRun } from '../lib/run';
+
+const { view, sample } = await getRun();
+const home = rel(Astro.url, 'index.html');
+
+const citing = (id: string) => view.cases.filter((c) => c.citedPrecedents.includes(id));
+
+const STATUS = {
+  ratified: { label: 'Ratified', cls: 'chip-fixed' },
+  pending: { label: 'Pending', cls: 'chip-needs' },
+  overruled: { label: 'Overruled', cls: 'bg-wash text-muted' },
+} as const;
+
+const VERDICT = {
+  SAFE: { word: 'Safe', shape: 'shape-safe' },
+  EXPLOITABLE: { word: 'Exploitable', shape: 'shape-exploit' },
+  UNSURE: { word: 'Unsure', shape: 'shape-needs' },
+} as const;
+
+const pattern = (p: string) => (p === 'other' ? 'Other' : p.replaceAll('-', ' '));
+const ratified = view.precedents.filter((p) => p.status === 'ratified').length;
+---
+
+<Base title={`Precedents · Night Court ${view.date}`} date={view.date} sample={sample}>
+  <div class="page">
+    <a
+      href={home}
+      class="group -ml-1 inline-flex items-center gap-1.5 rounded-full px-1 py-1 text-[0.9375rem] font-medium text-muted no-underline hover:text-ink"
+    >
+      <ArrowLeft
+        size={17}
+        class="transition-transform duration-200 group-hover:-translate-x-0.5"
+        aria-hidden="true"
+      />
+      The docket
+    </a>
+
+    <header class="mt-6 max-w-[46rem]">
+      <h1
+        class="text-[clamp(1.75rem,1.35rem+1.9vw,2.75rem)] leading-[1.1] font-semibold tracking-[-0.025em]"
+      >
+        Precedents
+      </h1>
+      <p class="mt-3 text-[1.0625rem] leading-relaxed text-ink-2">
+        Past rulings the judge may cite. A precedent counts only once a person ratifies it; until
+        then it is the court agreeing with itself.
+      </p>
+      {
+        view.precedents.length > 0 && (
+          <p class="mt-2 text-[0.9375rem] text-muted">
+            {view.precedents.length} on file, {ratified} ratified, as of {view.date}.
+          </p>
+        )
+      }
+    </header>
+
+    {
+      view.precedents.length === 0 ? (
+        <section class="mt-14 max-w-[46rem] border-t border-rule pt-8">
+          <p class="text-xl font-semibold tracking-[-0.015em]">No precedents yet.</p>
+          <p class="mt-2 max-w-[60ch] leading-relaxed text-muted">
+            The court had nothing to cite, so every case was argued from scratch. Safe rulings
+            become precedents, and ticking one on the GitHub docket issue ratifies it.
+          </p>
+        </section>
+      ) : (
+        <ul class="mt-12 max-w-[60rem] divide-y divide-rule border-y border-rule">
+          {view.precedents.map((p) => {
+            const cases = citing(p.id);
+            const status = STATUS[p.status];
+            const verdict = VERDICT[p.verdict];
+            return (
+              <li id={p.id} class="scroll-mt-6 py-6 sm:grid sm:grid-cols-[6rem_1fr] sm:gap-x-6">
+                <p class="font-mono text-[0.9375rem] font-medium text-ink">{p.id}</p>
+                <div class="mt-1 min-w-0 sm:mt-0">
+                  <p class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <span class:list={['chip', status.cls]}>{status.label}</span>
+                    <span class="inline-flex items-center gap-1.5 text-[0.9375rem] font-medium text-ink-2">
+                      <span class:list={['shape size-2.5', verdict.shape]} aria-hidden="true" />
+                      {verdict.word}
+                    </span>
+                    <span class="text-[0.9375rem] text-muted">
+                      {p.ruleKey} · {pattern(p.pattern)}
+                    </span>
+                  </p>
+                  <p class="mt-2 max-w-[65ch] text-[1.0625rem] leading-relaxed text-ink">
+                    {p.summary}
+                    {p.overrules !== undefined && (
+                      <span class="text-muted">
+                        {' '}
+                        Overrules{' '}
+                        <a class="link-quiet" href={`#${p.overrules}`}>
+                          {p.overrules}
+                        </a>
+                        .
+                      </span>
+                    )}
+                  </p>
+                  <p class="mt-2 text-[0.9375rem] text-muted">
+                    {cases.length === 0 ? (
+                      'Not cited tonight.'
+                    ) : (
+                      <>
+                        Cited tonight by{' '}
+                        {cases.map((c, i) => (
+                          <>
+                            {i > 0 && ', '}
+                            <a class="link-quiet" href={rel(Astro.url, c.page)}>
+                              {c.title}
+                            </a>
+                          </>
+                        ))}
+                      </>
+                    )}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }
+  </div>
+</Base>

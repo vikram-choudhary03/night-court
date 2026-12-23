@@ -27,10 +27,15 @@ flowchart TD
   Q --> R
 ```
 
-> **Status (2026-12-23):** the offline and mock commands below have been run, and the agents have
-> judged a real issue with a real model ([sample case](docs/sample-case.md)). **No official run has
-> happened yet.** The official run log and the docket site are pending; see
-> [Run log and docket site](#run-log-and-docket-site).
+> **Status (2026-12-23):** the official overnight run (`court-20261223T094654727Z-29c0c3`) ran
+> on the real Streamlink fork from 15:16 IST, scheduled to keep watch until 22:46. A real power
+> loss stopped it at 18:51; it was restarted at 20:12 and resumed from its last saved step. The
+> laptop then went to sleep from 21:47 to 23:14, so the court was paused, not watching. See
+> [The official run](#the-official-run) and [Run log and docket site](#run-log-and-docket-site).
+
+**The morning report** is what you read first: the [docket site](#the-morning-report) (what the
+agents did, what they fixed, what needs you, and what went wrong), the GitHub docket issue where
+you tick SAFE verdicts, and a short Slack or Discord message.
 
 ## Quick start (offline, no keys)
 
@@ -39,7 +44,9 @@ Requires Node.js >= 22.18 (>= 24 for the terminal view).
 ```sh
 npm ci --ignore-scripts
 npm run court -- --new --mock-models   # 3 mock cases: no network, no real repository
-npm run report                         # docket site and report.json in site/<date>/, marked SAMPLE
+npm run report                         # report.json (+ a plain HTML docket) in site/<date>/, SAMPLE
+npm ci --ignore-scripts --prefix web   # once: the morning report site's own dependencies
+npm run site:build                     # the morning report site in web/dist/ (sample data)
 npm run watch -- --fixture             # terminal view of a committed sample run
 ```
 
@@ -93,10 +100,10 @@ A case that fails is queued for a human and the night goes on; it is heard again
 run only if no ruling was recorded for it. A new mock run is refused while the latest run is a real,
 unfinished one.
 
-## Real-service steps not run yet
+## Real-service checks before your first night
 
-Each was left out because it needs real keys or changes a real repository. Run them in this order,
-with `.env` loaded as above.
+Each needs real keys or changes a real repository. Run them in this order, with `.env` loaded as
+above.
 
 | Step                                 | Command                            | What it touches                                                                                          |
 | ------------------------------------ | ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -274,20 +281,86 @@ MODEL_FALLBACK=gemini-3.5-flash,gemini-3.5-flash-lite
 Omega packages come only from the `@future-agi/` npm scope. The `@omega/` scope belongs to an
 unrelated third party.
 
+## The morning report
+
+Every run ends with a report in four places, all built from the same run log:
+
+| Where               | What it is                                                                                                                                                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Docket site         | A static site ([`web/`](web/), Astro + Tailwind, no client JavaScript, strict CSP): the outcome, the night hour by hour, what went wrong, your decisions grouped by rule, one page per case with both arguments and the evidence |
+| GitHub docket issue | One checkbox per SAFE verdict; ticking one accepts it in SonarQube (see [Approving SAFE verdicts](#approving-safe-verdicts))                                                                                                     |
+| Slack / Discord     | A short summary with the top problems and links (`npm run notify`)                                                                                                                                                               |
+| `report.json`       | The machine-readable contract the issue and the messages read                                                                                                                                                                    |
+
+The report never hides failures: unreadable rulings, one-sided hearings, model outages, quota hits,
+restarts and downtime are listed with what the court did about each. "Awake" time excludes downtime.
+No agent can close a finding; the site has no approve buttons and holds no tokens.
+
+Build the site from a real run:
+
+```sh
+npm ci --ignore-scripts --prefix web
+NC_RUN_DIR=runs/<date>/<runId> NC_STORE=.omega/runs NC_REPO=owner/repo \
+  NC_SONAR_PROJECT=owner_repo NC_DOCKET_URL=https://github.com/owner/repo/issues/<n> \
+  npm run site:build   # web/dist/
+```
+
+Without `NC_RUN_DIR` it shows the committed sample run under a "Sample data" banner.
+
+## The official run
+
+- **Run:** `court-20261223T094654727Z-29c0c3`, started 2026-12-23 15:16 IST with
+  `npm run court -- --new --min-hours 7.5` on the security issues of the
+  [Streamlink fork](https://github.com/vikram-choudhary03/streamlink), watching SonarQube every
+  10 minutes until 22:46 IST. Models: Gemini free tier through the OpenAI-compatible endpoint, with
+  the fallback chain described in [When a model refuses](#when-a-model-refuses).
+- **A real pull-the-plug:** the laptop lost power at 18:51 IST. After the reboot the court was
+  restarted by hand at 20:12 (`npm run court` resumes the latest run), logged
+  `run.crashed_detected`, and carried on from its last saved step: no case was heard twice. The
+  report counts the 1h 21m offline as downtime, not as unattended work.
+- **A second gap we did not plan:** the laptop suspended itself at 21:47 IST and woke at 23:14. The
+  court process survived the sleep and closed the run after waking, but it did nothing in between:
+  the event log has no heartbeat from 21:42 to 23:14. Counting only time it was actually awake and
+  working, the court ran for about 5h 05m unattended (15:16–18:51 and 20:12–21:47), not 7.5h.
+- **A planted test finding, disclosed:** to exercise the fix path we committed a deliberately
+  vulnerable helper to the fork during the run
+  ([`94cef01a`](https://github.com/vikram-choudhary03/streamlink/commit/94cef01a), `remote_auth.py`,
+  `verify=False`). Watch mode caught it within one poll. The judge leaned EXPLOITABLE, but the
+  Defender's model returned no usable argument, so the court's rule for one-sided hearings sent it to
+  a human as UNSURE instead of to the Fixer. It is marked "Planted test" in the report.
+- **What the night did not show:** no fix PR was opened or merged, because no ruling came out
+  EXPLOITABLE. The fix path (Tirion PR, SonarQube gate, appeals) is covered by tests and the
+  pull-the-plug harness, not by this run.
+
 ## Run log and docket site
 
-- **Official run log: pending.** It will be in [`runs/`](runs/). That folder is git-ignored, so the
-  official run's directory has to be added with `git add -f`.
-- **Docket site: pending.** It will be at <https://vikram-choudhary03.github.io/night-court/> once a
-  repository owner enables GitHub Pages (Settings > Pages > Source: GitHub Actions) and sets the
-  repository variable `PAGES_ENABLED=true`. Until then, build it locally with `npm run report`. The
-  [Pages workflow](.github/workflows/pages.yml) sees only the committed event log, not the case files
-  in `.omega/`, so its pages will have less detail than a report built on the court machine.
+- **Run log:** the official run's events are in [`runs/`](runs/), one timestamped JSON line per
+  step. That folder is git-ignored, so a run directory is added with `git add -f`.
+- **Docket site:** <https://vikram-choudhary03.github.io/night-court/>, published by the
+  [Pages workflow](.github/workflows/pages.yml) from the latest committed run once a repository
+  owner enables GitHub Pages (Settings > Pages > Source: GitHub Actions) and sets the repository
+  variable `PAGES_ENABLED=true`. The workflow sees only the committed event log, not the case files
+  in `.omega/`, so its case pages have less detail than a site built on the court machine.
 
 ## Tools used
 
 Built mainly with Tirion; Claude Code assisted with design and review. Problems and suggestions for
 Sonar, Tirion and Omega are in [FEEDBACK.md](FEEDBACK.md).
+
+### Where Tirion is used
+
+Tirion runs on Anthropic models: Claude Opus 5.5 for planning and larger changes, Claude Sonnet 5.5
+for implementation and fixes.
+
+| Where                    | What Tirion does                                                                                              | Model                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Building this repository | Wrote the code, tests and commits, opened every pull request and merged it once SonarQube passed              | Claude Opus 5.5 and Claude Sonnet 5.5        |
+| The court's Fixer agent  | For an EXPLOITABLE ruling, writes the fix on a branch and opens the pull request ([`src/fixer/`](src/fixer/)) | `claude-sonnet-5-5` by default (`FIX_MODEL`) |
+| Appeals                  | When the SonarQube gate fails on a fix PR, gets the gate's findings and tries again, at most twice            | same as the Fixer                            |
+| MCP client (optional)    | Can read and decide the docket through the [MCP server](#mcp-server)                                          | your Tirion model                            |
+
+The court's other agents (Prosecutor, Defender, Judge, Investigator) run on Gemini free-tier models
+through Omega; see [Model providers](#model-providers).
 
 ## Development
 

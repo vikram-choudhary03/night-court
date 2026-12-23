@@ -1,0 +1,120 @@
+---
+/**
+ * The morning report, as a court docket ledger: the verdict and the one action, the case of the
+ * night, the night bar, what went wrong, your desk of open cases, and the court itself.
+ */
+import { AGENT_NAMES } from '../../../src/reporter/docket-page.js';
+import Hero from '../components/home/Hero.astro';
+import NightSky from '../components/home/NightSky.astro';
+import Base from '../layouts/Base.astro';
+import { getRun } from '../lib/run';
+
+// Sections built in parallel; a missing one renders a quiet placeholder instead of breaking the build.
+const parts = import.meta.glob<{ default: any }>('../components/home/{CaseOfTheNight,Confession,Desk}.astro', {
+  eager: true,
+});
+const part = (name: string) => parts[`../components/home/${name}.astro`]?.default ?? null;
+const CaseOfTheNight = part('CaseOfTheNight');
+const Confession = part('Confession');
+const Desk = part('Desk');
+
+const run = await getRun();
+const { view, sample } = run;
+const s = view.stats;
+
+const ROLE: Record<string, string> = {
+  bailiff: 'Fetches open findings from SonarQube',
+  investigator: 'Gathers the evidence',
+  prosecutor: 'Argues it is exploitable',
+  defender: 'Argues it is safe',
+  judge: 'Rules on the case',
+  fixer: 'Writes the fix PR',
+  verifier: 'Checks the fix with SonarQube',
+  clerk: 'Keeps the case record',
+  reporter: 'Writes this report',
+};
+const work = new Map(s.agents.map((a) => [a.agent, a]));
+const court = AGENT_NAMES.map(([agent, name]) => {
+  const used = work.get(agent);
+  const model = agent === 'fixer' ? 'Tirion' : used !== undefined ? used.models.join(', ') : 'Plain code, no AI';
+  const initials = name
+    .split(' ')
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2);
+  return { agent, name, initials, model, calls: used?.calls ?? null, role: ROLE[agent] ?? '', ai: used !== undefined || agent === 'fixer' };
+});
+const aiCount = court.filter((c) => c.ai).length;
+---
+
+<Base title={`Night Court · ${view.date}`} date={view.date} sample={sample}>
+  <Hero run={run} />
+
+  {
+    CaseOfTheNight ? (
+      <CaseOfTheNight run={run} />
+    ) : (
+      <section class="page py-10">
+        <div class="leaf p-6 text-pencil">The case of the night is being filed.</div>
+      </section>
+    )
+  }
+
+  <NightSky run={run} />
+
+  <div class="scroll-mt-20">
+    {
+      Confession ? (
+        <Confession run={run} />
+      ) : (
+        <section class="page py-10">
+          <div class="leaf p-6 text-pencil">What went wrong is being written up.</div>
+        </section>
+      )
+    }
+  </div>
+
+  {
+    Desk ? (
+      <div class="page py-14">
+        <Desk run={run} />
+      </div>
+    ) : (
+      <section class="page py-10">
+        <div class="leaf p-6 text-pencil">Your desk is being laid out.</div>
+      </section>
+    )
+  }
+
+  <section class="page py-14" aria-labelledby="court-title">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+      <h2 id="court-title" class="section-title">Meet the court</h2>
+      <p class="text-[14px] text-pencil">
+        {court.length} agents. {aiCount} run on AI models, the rest are plain code you can read.
+      </p>
+    </div>
+    <ul class="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-rule bg-rule sm:grid-cols-3 lg:grid-cols-9">
+      {
+        court.map((c) => (
+          <li class="flex flex-col gap-2 bg-leaf p-4" title={`${c.name}: ${c.role}. ${c.model}${c.calls ? `, ${c.calls} calls` : ''}`}>
+            <span
+              class:list={[
+                'wide num grid size-10 -rotate-3 place-items-center rounded-[3px] border-[1.5px] text-[14px] font-bold',
+                c.ai ? 'border-stamp text-stamp' : 'border-ink-2 text-ink-2',
+              ]}
+              aria-hidden="true"
+            >
+              {c.initials}
+            </span>
+            <span class="text-[14.5px] leading-[19px] font-semibold text-ink">{c.name}</span>
+            <span class="text-[12.5px] leading-[17px] text-pencil">{c.role}</span>
+            <span class="condensed mt-auto text-[12px] leading-[16px] font-medium break-words text-faint">
+              {c.model}
+              {c.calls ? ` · ${c.calls} calls` : ''}
+            </span>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</Base>

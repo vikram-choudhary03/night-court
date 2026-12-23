@@ -14,6 +14,7 @@ import {
 } from '../contracts/index.js';
 import { tallyCosts } from '../log/index.js';
 import { isSafeId } from '../store/index.js';
+import { buildNight, type NightView } from './night.js';
 import { clean, oneLine } from './sanitize.js';
 
 /** What the case store knows about one case; every part may be missing. */
@@ -108,6 +109,8 @@ export interface RunView {
   stats: Stats;
   cases: CaseView[];
   precedents: Precedent[];
+  /** What went wrong and when things happened. */
+  night: NightView;
 }
 
 const optional = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
@@ -119,6 +122,7 @@ const EventDataSchema = z.object({
   severity: optional(z.string().min(1)),
   verdict: optional(VerdictSchema),
   confidence: optional(z.number().min(0).max(1)),
+  reasoning: optional(z.string()),
   pattern: optional(PrecedentPatternSchema),
   citedPrecedents: optional(z.array(z.string().min(1))),
   prNumber: optional(z.number().int().positive()),
@@ -215,7 +219,7 @@ function judgementOf(record: CaseRecord, events: readonly CourtEvent[]): Judgeme
     verdict: ruling?.verdict ?? event?.data.verdict ?? null,
     confidence: ruling?.confidence ?? event?.data.confidence ?? null,
     pattern: ruling?.pattern ?? event?.data.pattern ?? null,
-    reasoning: clean(ruling?.reasoning ?? event?.event.summary ?? ''),
+    reasoning: clean(ruling?.reasoning ?? event?.data.reasoning ?? event?.event.summary ?? ''),
     citedPrecedents: (ruling?.citedPrecedents ?? event?.data.citedPrecedents ?? []).map(clean),
   };
 }
@@ -335,11 +339,13 @@ export function buildRunView(inputs: ReportInputs): RunView {
       casePage(caseId, index),
     ),
   );
+  const stats = statsOf(events);
   return {
     runId: clean(first.runId),
     date: reportDate(events),
-    stats: statsOf(events),
+    stats,
     cases,
+    night: buildNight(events, cases, stats.restarts),
     precedents: inputs.precedents.map((p) => ({
       ...p,
       id: clean(p.id),

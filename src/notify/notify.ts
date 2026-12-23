@@ -7,6 +7,8 @@ import { postWebhook, type Channel, type Fetch } from './send.js';
 export interface NotifyOptions {
   readonly channels: Channels;
   readonly issueUrl?: string;
+  /** The watched repository ("owner/repo"), named in the forecast line. */
+  readonly repo?: string;
   readonly dryRun?: boolean;
   readonly fetchFn?: Fetch;
 }
@@ -33,7 +35,11 @@ export async function readReport(path: string): Promise<Report> {
  * A failing channel does not stop the other one; its error text is safe to print.
  */
 export async function notifyAll(report: Report, options: NotifyOptions): Promise<Outcome[]> {
-  const links: Links = { docketUrl: report.docketUrl, issueUrl: options.issueUrl };
+  const links: Links = {
+    docketUrl: report.docketUrl,
+    issueUrl: options.issueUrl,
+    ...(options.repo === undefined ? {} : { repo: options.repo }),
+  };
   const plans: Plan[] = [];
   if (options.channels.slack !== undefined) {
     plans.push({

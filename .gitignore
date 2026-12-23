@@ -12,6 +12,9 @@ dist/
 
 # Generated report site
 site/
+web/node_modules/
+web/dist/
+web/.astro/
 
 # Omega
 .omega/

@@ -38,9 +38,12 @@ export function precedentsPage(view: RunView, sample: boolean): string {
           </table>
         </div>`;
   const body = html`<header class="hero">
-      <p class="kicker">As of ${view.date}</p>
       <h1>Precedents</h1>
+      <p class="lede">Past rulings the court may cite, as of ${view.date}.</p>
     </header>
-    ${table}`;
-  return page({ title: `Night Court precedents ${view.date}`, root: '', sample }, body);
+    <section class="table-section">${table}</section>`;
+  return page(
+    { title: `Night Court precedents ${view.date}`, root: '', sample, date: view.date },
+    body,
+  );
 }

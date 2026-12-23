@@ -12,6 +12,7 @@ exports[`fixture run > renders the pages as recorded > case 1`] = `
         />
         <meta name="referrer" content="no-referrer" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light" />
         <title>case-1: MD5 used as a cache key in the HLS segment cache · 2026-12-22</title>
         <link rel="stylesheet" href="../style.css" />
       </head>
@@ -20,17 +21,26 @@ exports[`fixture run > renders the pages as recorded > case 1`] = `
       <strong>Sample data.</strong> This is the committed fixture run, not a real night.
     </p>
         <nav aria-label="Report">
-          <a class="brand" href="../index.html">⚖️ Night Court</a>
-          <a href="../precedents.html">Precedents</a>
+          <a class="brand" href="../index.html"
+            ><svg class="mark-scales" viewBox="0 0 48 48" aria-hidden="true">
+    <circle cx="24" cy="24" r="22" />
+    <path
+      d="M24 11v24M15 35h18M13 16h22M24 11l-1.5 2.5h3zM13 16l-5 10h10zM35 16l-5 10h10zM8 26a5 3 0 0 0 10 0M30 26a5 3 0 0 0 10 0"
+    />
+  </svg><span>Night Court</span></a
+          >
+          <time class="nav-date" datetime="2026-12-22">Tue 22 Dec 2026</time>
         </nav>
-        <main><header class="hero">
-      <p class="kicker">HIGH · python:S4790 · src/streamlink/stream/hls/cache.py:42</p>
+        <main><header class="hero case-hero">
       <h1>Weak hash (MD5/SHA-1)</h1>
+      <p class="case-where">
+        HIGH · <code>python:S4790</code> · <code>src/streamlink/stream/hls/cache.py:42</code>
+      </p>
       <p class="sonar-says">SonarQube: “MD5 used as a cache key in the HLS segment cache”</p>
       <p class="tag safe">Ruled safe</p>
     </header>
-    <section aria-labelledby="ruling-title" class="card safe">
-    <h2 id="ruling-title">⚖️ Ruling</h2>
+    <section aria-labelledby="ruling-title" class="ruling safe">
+    <h2 id="ruling-title">Ruling</h2>
     <dl class="facts">
       <div>
     <dt>Outcome</dt>
@@ -62,14 +72,14 @@ exports[`fixture run > renders the pages as recorded > case 1`] = `
     <section aria-labelledby="arguments-title">
       <h2 id="arguments-title">Arguments</h2>
       <div class="sides"><article class="side prosecution">
-    <h3>⚔️ Prosecution</h3>
+    <h3>Prosecution</h3>
     <ul>
       <li>The digest is computed with MD5, a broken hash, on attacker-influenced URLs.</li>
     </ul>
     
     <p class="meta">Cites E1</p>
   </article><article class="side defense">
-    <h3>🛡️ Defence</h3>
+    <h3>Defence</h3>
     <ul>
       <li>The digest only names cache files; no security decision depends on it.</li><li>A collision just causes a cache miss.</li>
     </ul>
@@ -78,7 +88,7 @@ exports[`fixture run > renders the pages as recorded > case 1`] = `
   </article></div>
     </section>
     <section aria-labelledby="evidence-title">
-    <h2 id="evidence-title">🔍 Evidence</h2>
+    <h2 id="evidence-title">Evidence</h2>
     <figure>
     <figcaption>src/streamlink/stream/hls/cache.py, lines 41–43</figcaption>
     <pre tabindex="0"><code>def cache_name(url: str) -&gt; str:
@@ -123,8 +133,10 @@ exports[`fixture run > renders the pages as recorded > case 1`] = `
       </ol>
     </section></main>
         <footer>
-          Read-only report. Nothing here can change code or SonarQube: decisions are made on the
-          GitHub docket issue.
+          <p>
+            Filed by Agent Reporter · Built with Tirion · Running on Omega · Gated by SonarQube ·
+            <a href="../precedents.html">Precedents</a>
+          </p>
         </footer>
       </body>
     </html> "
@@ -142,7 +154,8 @@ exports[`fixture run > renders the pages as recorded > index 1`] = `
         />
         <meta name="referrer" content="no-referrer" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Night Court docket 2026-12-22</title>
+        <meta name="color-scheme" content="light" />
+        <title>Night Court · 2026-12-22</title>
         <link rel="stylesheet" href="style.css" />
       </head>
       <body>
@@ -150,200 +163,449 @@ exports[`fixture run > renders the pages as recorded > index 1`] = `
       <strong>Sample data.</strong> This is the committed fixture run, not a real night.
     </p>
         <nav aria-label="Report">
-          <a class="brand" href="index.html">⚖️ Night Court</a>
-          <a href="precedents.html">Precedents</a>
+          <a class="brand" href="index.html"
+            ><svg class="mark-scales" viewBox="0 0 48 48" aria-hidden="true">
+    <circle cx="24" cy="24" r="22" />
+    <path
+      d="M24 11v24M15 35h18M13 16h22M24 11l-1.5 2.5h3zM13 16l-5 10h10zM35 16l-5 10h10zM8 26a5 3 0 0 0 10 0M30 26a5 3 0 0 0 10 0"
+    />
+  </svg><span>Night Court</span></a
+          >
+          <time class="nav-date" datetime="2026-12-22">Tue 22 Dec 2026</time>
         </nav>
         <main><header class="hero">
-      <p class="kicker">Morning docket · 2026-12-22</p>
-      <h1>2 fixes merged, 3 cases waiting for you.</h1>
-      <p class="night">
-    The court sat from <strong>03:30 IST</strong> to
-    <strong>03:48 IST</strong> (19m, nobody touching it) on
-    SonarQube security issues in <code>vikram-choudhary03/streamlink</code>.
-    
-    It survived <strong>1 restart</strong> and resumed without redoing
-        work.
-    That is about <strong>1h 15m</strong> of security triage you did not have to do (at
-    15 min per issue).
+    <p class="where">Overnight in <strong>vikram-choudhary03/streamlink</strong> · 03:30–03:48 IST</p>
+    <h1>2 fixed overnight, 1 needs you.</h1>
+    <p class="outcome">
+    <span class="fig fixed"
+    ><span class="fig-n">2</span> <span class="fig-l">fixed</span></span
+  ><span class="sep" aria-hidden="true">·</span
+    ><span class="fig safe"
+    ><span class="fig-n">2</span> <span class="fig-l">safe</span></span
+  ><span class="sep" aria-hidden="true">·</span
+    ><span class="fig needs"
+    ><span class="fig-n">1</span> <span class="fig-l">needs you</span></span
+  >
   </p>
-      <p class="pledge">
-        Agents marked nothing safe on their own: every SAFE verdict waits for your click.
-      </p>
-      <p><a class="cta" href="https://github.com/vikram-choudhary03/night-court/issues?q=is%3Aissue+docket">On GitHub: approve 2 SAFE verdicts, decide 1 open case →</a></p>
-    </header>
-    <dl class="stats">
-    <div class="stat">
-    <dt>Cases heard</dt>
-    <dd>5</dd>
-    <dd class="note">of 5 on the docket</dd>
-  </div> <div class="stat">
-    <dt>Duration</dt>
-    <dd>19m</dd>
-    
-  </div>
-    <div class="stat">
-    <dt>Fixes merged</dt>
-    <dd>2</dd>
-    <dd class="note">all passed SonarQube</dd>
-  </div>
-    <div class="stat">
-    <dt>Hung juries</dt>
-    <dd>1</dd>
-    
-  </div> <div class="stat">
-    <dt>Cost</dt>
-    <dd>$1.36</dd>
-    <dd class="note">337,150 tokens</dd>
-  </div>
-    <div class="stat">
-    <dt>Restarts</dt>
-    <dd>1</dd>
-    <dd class="note">resumed from checkpoint</dd>
-  </div>
-  </dl> <section id="fixed" aria-labelledby="fixed-title">
-    <h2 id="fixed-title">Fixed <span class="count">2</span></h2>
-    <p class="intro">Merged only after SonarQube passed the pull request.</p>
-    <ul class="cards">
-          <li class="card fixed">
-    <p class="tag">Fixed</p>
-    <h3><a href="case/case-2.html">Unencrypted http:// link</a></h3>
-    <p class="sonar-says">SonarQube: “Plain HTTP request to an external playlist host”</p> <p class="meta">
-    <code>python:S5332</code>
-    <span>HIGH</span>
-    <code>src/streamlink/plugins/playlist.py:88</code>
-  </p>
-    <p>External fetch over plain HTTP. Switch to HTTPS.</p>
-     <p class="links">
-    <a href="https://github.com/vikram-choudhary03/streamlink/pull/41" rel="noopener noreferrer">PR #41</a>
-    <a href="https://sonarcloud.io/summary/new_code?id=vikram-choudhary03_streamlink&amp;pullRequest=41" rel="noopener noreferrer">SonarQube result</a>
-  </p>
-  </li><li class="card fixed">
-    <p class="tag">Fixed</p>
-    <h3><a href="case/case-3.html">Predictable random numbers</a></h3>
-    <p class="sonar-says">SonarQube: “random.random() seeds a session nonce”</p> <p class="meta">
-    <code>python:S2245</code>
-    <span>HIGH</span>
-    <code>src/streamlink/session/nonce.py:17</code>
-  </p>
-    <p>Security-relevant randomness must use the secrets module.</p>
-     <p class="links">
-    <a href="https://github.com/vikram-choudhary03/streamlink/pull/43" rel="noopener noreferrer">PR #43</a>
-    <a href="https://sonarcloud.io/summary/new_code?id=vikram-choudhary03_streamlink&amp;pullRequest=43" rel="noopener noreferrer">SonarQube result</a>
-  </p>
+    <p class="actions">
+      <a class="button" href="https://github.com/vikram-choudhary03/night-court/issues?q=is%3Aissue+docket"
+        >Review 3 on GitHub</a
+      >
+      <a class="quiet" href="#warnings">What went wrong (3)</a>
+    </p>
+    <p class="promise">Nothing is closed without your click.</p>
+  </header> <section id="night" aria-labelledby="night-title">
+    <h2 id="night-title">The night</h2>
+    <div class="chart" tabindex="0" role="region" aria-label="Chart of the night">
+        <svg
+    viewBox="0 0 1000 266"
+    width="100%"
+    role="img"
+    aria-label="The night from 03:30 to 03:48 IST: 5 verdicts, 2 fixed, 0 model outages, offline 2m"
+    font-family="inherit"
+  >
+    <defs>
+      <pattern
+        id="mg-hatch"
+        patternUnits="userSpaceOnUse"
+        width="7"
+        height="7"
+        patternTransform="rotate(45)"
+      >
+        <line x1="0" y1="0" x2="0" y2="7" stroke="#c3c7cf" stroke-width="2" />
+      </pattern>
+    </defs>
+    <line
+        x1="0"
+        x2="984"
+        y1="116"
+        y2="116"
+        stroke="#e4e6ea"
+        stroke-width="1"
+      /><line
+        x1="0"
+        x2="984"
+        y1="170"
+        y2="170"
+        stroke="#e4e6ea"
+        stroke-width="1"
+      /> 
+    <text x="0" y="226" font-size="11" fill="#6b7280">IST</text>
+    <text x="0" y="86" font-size="12" fill="#6b7280">Verdicts</text> <text x="0" y="154" font-size="12" fill="#6b7280">Model outages</text>
+    <text x="0" y="192" font-size="12" fill="#6b7280">Keep-watch</text> <g>
+      <title>Offline 2m: the court was down from its last step until it resumed</title>
+      <rect
+        x="742.2"
+        y="36"
+        width="72.2"
+        height="170"
+        fill="#fbfbf9"
+      />
+      <rect
+        x="742.2"
+        y="36"
+        width="72.2"
+        height="170"
+        fill="url(#mg-hatch)"
+      />
+      <line
+        x1="742.2"
+        x2="742.2"
+        y1="36"
+        y2="206"
+        stroke="#6b7280"
+        stroke-width="1"
+        stroke-dasharray="3 3"
+      />
+      <line
+        x1="814.4"
+        x2="814.4"
+        y1="36"
+        y2="206"
+        stroke="#6b7280"
+        stroke-width="1"
+        stroke-dasharray="3 3"
+      />
+      <text x="660.6" y="28" font-size="12" fill="#1b1d22"
+        ><tspan font-weight="600">Offline 2m</tspan
+        ><tspan font-size="11" fill="#6b7280"> · resumed from checkpoint</tspan></text
+      >
+    </g>   
+    <g>
+      <title>HIGH: MD5 here is a cache key, not a security control. Held for a human to accept.</title>
+      <circle cx="212.3" cy="82" r="7.5" fill="#2f6fd6" stroke="#fbfbf9" stroke-width="1" />
+    </g><g>
+      <title>HIGH: External fetch over plain HTTP. Switch to HTTPS.</title>
+      <path
+      d="M299.7 72.2L309.5 88.4H289.9Z"
+      fill="#d03a2f"
+      stroke="#fbfbf9" stroke-width="1"
+    />
+    </g><g>
+      <title>HIGH: SonarQube: issue gone on PR #41, quality gate passed</title>
+      <circle
+        cx="418.3"
+        cy="82"
+        r="7.5"
+        fill="#fbfbf9"
+        stroke="#1f8a4c"
+        stroke-width="1.8"
+      />
+      <path
+        d="M414.6 82L417.6 85L422.1 79"
+        fill="none"
+        stroke="#1f8a4c"
+        stroke-width="1.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </g><g>
+      <title>HIGH: Security-relevant randomness must use the secrets module.</title>
+      <path
+      d="M505 72.2L514.8 88.4H495.2Z"
+      fill="#d03a2f"
+      stroke="#fbfbf9" stroke-width="1"
+    />
+    </g><g>
+      <title>HIGH: SonarQube: both issues gone on PR #43</title>
+      <circle
+        cx="709.5"
+        cy="82"
+        r="7.5"
+        fill="#fbfbf9"
+        stroke="#1f8a4c"
+        stroke-width="1.8"
+      />
+      <path
+        d="M705.8 82L708.8 85L713.3 79"
+        fill="none"
+        stroke="#1f8a4c"
+        stroke-width="1.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </g><g>
+      <title>HIGH: Cannot tell if the legacy path is reachable. Asking for more evidence once.</title>
+      <path
+      d="M865.4 72.6L874.8 82L865.4 91.4L856 82Z"
+      fill="#c77700"
+      stroke="#fbfbf9" stroke-width="1"
+    />
+    </g><g>
+      <title>HIGH: Localhost HTTP in test code. Held for a human to accept.</title>
+      <circle cx="975.6" cy="82" r="7.5" fill="#2f6fd6" stroke="#fbfbf9" stroke-width="1" />
+    </g> <circle cx="124" cy="254" r="4.5" fill="#2f6fd6" stroke="#fbfbf9" stroke-width="1" /><text x="135" y="258" font-size="11" fill="#6b7280"
+        >safe</text
+      ><path
+      d="M184.5 248.4L190.1 254L184.5 259.6L178.9 254Z"
+      fill="#c77700"
+      stroke="#fbfbf9" stroke-width="1"
+    /><text x="195.5" y="258" font-size="11" fill="#6b7280"
+        >needs you</text
+      ><path
+      d="M276.9 248.1L282.8 257.8H271Z"
+      fill="#d03a2f"
+      stroke="#fbfbf9" stroke-width="1"
+    /><text x="287.9" y="258" font-size="11" fill="#6b7280"
+        >exploitable</text
+      ><circle
+        cx="382.1"
+        cy="254"
+        r="5"
+        fill="#fbfbf9"
+        stroke="#1f8a4c"
+        stroke-width="1.8"
+      />
+      <path
+        d="M379.6 254L381.6 256L384.6 252"
+        fill="none"
+        stroke="#1f8a4c"
+        stroke-width="1.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      /><text x="393.1" y="258" font-size="11" fill="#6b7280"
+        >fixed</text
+      ><circle cx="447" cy="254" r="2.5" fill="#6b7280" /><circle
+          cx="455"
+          cy="254"
+          r="5"
+          fill="#6b7280"
+        /><text x="464" y="258" font-size="11" fill="#6b7280"
+        >bigger = more severe</text
+      ><rect
+        x="609.6"
+        y="248"
+        width="16"
+        height="12"
+        rx="3"
+        fill="#8a94a6"
+        opacity="0.35"
+      /><text x="630.6" y="258" font-size="11" fill="#6b7280"
+        >model refused</text
+      ><rect
+        x="731.5"
+        y="248"
+        width="16"
+        height="12"
+        fill="url(#mg-hatch)"
+        stroke="#6b7280"
+        stroke-width="0.6"
+        stroke-dasharray="2 2"
+      /><text x="752.5" y="258" font-size="11" fill="#6b7280"
+        >offline</text
+      >
+  </svg>
+      </div>
+    <p class="facts-line">17m awake · offline 2m · 1 restart, resumed from checkpoint · $1.36 for 337.15K tokens · 0 findings closed by an agent</p>
+  </section> <section id="warnings" aria-labelledby="warnings-title">
+    <h2 id="warnings-title">Warnings <span class="count">3</span></h2>
+    <p class="lede">What went wrong tonight, straight from the run log.</p>
+    <ol class="warnings">
+            <li class="warning red">
+    <span class="level">Red</span>
+    <span class="warning-count" aria-label="1 time">1</span>
+    <div class="warning-text">
+      <p class="warning-title">1 fix by Tirion failed SonarQube’s quality gate even after appeal (hung jury).</p>
+      <p class="warning-did">What the court did: Nothing was merged. The pull requests are left open for you.</p>
+    </div>
+  </li><li class="warning red">
+    <span class="level">Red</span>
+    <span class="warning-count" aria-label="1 time">1</span>
+    <div class="warning-text">
+      <p class="warning-title">1 fix attempt failed SonarQube’s quality gate.</p>
+      <p class="warning-did">What the court did: Failed fixes are never merged: Tirion was sent back to try again, at most twice.</p>
+    </div>
+  </li><li class="warning amber">
+    <span class="level">Amber</span>
+    <span class="warning-count" aria-label="1 time">1</span>
+    <div class="warning-text">
+      <p class="warning-title">The court went down 1 time and was offline for 2m.</p>
+      <p class="warning-did">What the court did: It was restarted and came back at its last saved step. No finished step was done twice.</p>
+    </div>
   </li>
-        </ul>
-  </section><section id="needs-you" aria-labelledby="needs-you-title">
-    <h2 id="needs-you-title">Needs you <span class="count">1</span></h2>
-    <p class="intro">The court could not settle these.</p>
-    <ul class="cards">
-          <li class="card hung">
-    <p class="tag">Hung jury</p>
-    <h3><a href="case/case-4.html">Weak TLS/SSL protocol</a></h3>
-    <p class="sonar-says">SonarQube: “TLS context allows protocol downgrade”</p> <p class="meta">
-    <code>python:S4423</code>
-    <span>HIGH</span>
-    <code>src/streamlink/session/http.py:131</code>
-  </p>
-    <p>Still unsure after more evidence: sent to a human</p>
-     
-  </li>
-        </ul>
-  </section><section id="ruled-safe" aria-labelledby="ruled-safe-title">
-    <h2 id="ruled-safe-title">Ruled safe <span class="count">2</span></h2>
-    <p class="intro">A recommendation only. Each stays open in SonarQube until a human accepts it.</p>
-    <ul class="cards">
-          <li class="card safe">
-    <p class="tag">Ruled safe</p>
-    <h3><a href="case/case-1.html">Weak hash (MD5/SHA-1)</a></h3>
-    <p class="sonar-says">SonarQube: “MD5 used as a cache key in the HLS segment cache”</p> <p class="meta">
-    <code>python:S4790</code>
-    <span>HIGH</span>
-    <code>src/streamlink/stream/hls/cache.py:42</code>
-  </p>
-    <p>MD5 here is a cache key, not a security control. Held for a human to accept.</p>
-    <p class="confidence">
-    Confidence <strong>91%</strong> · Precedent <strong>P-1</strong>
-  </p> 
-  </li><li class="card safe">
-    <p class="tag">Ruled safe</p>
-    <h3><a href="case/case-5.html">Unencrypted http:// link</a></h3>
-    <p class="sonar-says">SonarQube: “Plain HTTP request to 127.0.0.1 in the test server”</p> <p class="meta">
-    <code>python:S5332</code>
-    <span>HIGH</span>
-    <code>tests/testserver.py:23</code>
-  </p>
-    <p>Localhost HTTP in test code. Held for a human to accept.</p>
-    <p class="confidence">
-    Confidence <strong>95%</strong> · Precedent <strong>P-2</strong>
-  </p> 
-  </li>
-        </ul>
-  </section> <section id="agents" aria-labelledby="agents-title">
-    <h2 id="agents-title">Who worked tonight</h2>
-    <p class="intro">Omega agents, one job each. Only the Fixer changes code.</p>
-    <table class="roster">
-      <thead>
-        <tr>
-          <th scope="col">Agent</th>
-          <th scope="col">Job</th>
-          <th scope="col">Ran on</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-      <th scope="row">Agent Issue Fetcher</th>
-      <td>Fetches the security issues from SonarQube and opens the cases</td>
-      <td><code>code, no AI</code></td>
-    </tr><tr>
-      <th scope="row">Agent Investigator</th>
-      <td>Reads the flagged code, its callers and the rule; builds the case file</td>
-      <td><code>claude-sonnet-5-5 · 4 calls</code></td>
-    </tr><tr>
-      <th scope="row">Agent Prosecutor</th>
-      <td>Argues the strongest honest case that it can be exploited, or concedes</td>
-      <td><code>claude-sonnet-5-5 · 5 calls</code></td>
-    </tr><tr>
-      <th scope="row">Agent Defender</th>
-      <td>Argues why it is safe in this code</td>
-      <td><code>claude-sonnet-5-5 · 4 calls</code></td>
-    </tr><tr>
-      <th scope="row">Agent Judge</th>
-      <td>Weighs both sides and rules EXPLOITABLE, SAFE or UNSURE</td>
-      <td><code>claude-sonnet-5-5 · 5 calls</code></td>
-    </tr><tr>
-      <th scope="row">Agent Fixer (Tirion)</th>
-      <td>Tirion writes a fix and opens a pull request</td>
-      <td><code>Tirion</code></td>
-    </tr><tr>
-      <th scope="row">Agent Verifier</th>
-      <td>Merges only if the SonarQube quality gate passes</td>
-      <td><code>code, no AI</code></td>
-    </tr><tr>
-      <th scope="row">Agent Recorder</th>
-      <td>Files the verdict and the precedent for a human to approve</td>
-      <td><code>code, no AI</code></td>
-    </tr><tr>
-      <th scope="row">Agent Reporter</th>
-      <td>Writes this report</td>
-      <td><code>code, no AI</code></td>
-    </tr>
-      </tbody>
-    </table>
+          </ol>
   </section>
-    <section id="precedents" aria-labelledby="precedents-title">
-    <h2 id="precedents-title">Precedents <span class="count">2</span></h2>
-    <ul class="plain">
-          <li>
-        <strong>P-1</strong> <span class="pill">ratified</span> MD5 that only names cache files, with no security decision behind it
-      </li><li>
-        <strong>P-2</strong> <span class="pill">pending</span> Plain HTTP to a loopback address inside test code
-      </li>
-        </ul>
-    <p><a href="precedents.html">All precedents</a></p>
+  <section id="outlook" aria-labelledby="outlook-title">
+    <h2 id="outlook-title">Today’s outlook</h2>
+    <p class="lede">Your decisions, most severe first. Approve or reopen them on GitHub.</p>
+    <section class="group needs-you" id="needs-you" aria-labelledby="needs-you-title">
+    <h3 id="needs-you-title">Needs you <span class="count">1</span></h3>
+    <ul class="cases">
+      <li class="case hung">
+    <span class="dot sev-high" aria-hidden="true"></span>
+    <div class="case-main">
+      <a class="case-title" href="case/case-4.html">Weak TLS/SSL protocol</a>
+      <p class="case-meta">
+        <span>High</span> <code>src/streamlink/session/http.py:131</code>
+      </p>
+      <details class="why">
+          <summary>Why</summary>
+          <p>Still unsure after more evidence: sent to a human</p>
+        </details>
+      
+    </div>
+    <span class="chip hung">Hung jury</span>
+  </li>
+    </ul>
+  </section>
+    <section class="group ruled-safe" id="ruled-safe" aria-labelledby="ruled-safe-title">
+    <h3 id="ruled-safe-title">Ruled safe <span class="count">2</span></h3>
+    <ul class="cases">
+      <li class="case safe">
+    <span class="dot sev-high" aria-hidden="true"></span>
+    <div class="case-main">
+      <a class="case-title" href="case/case-5.html">Unencrypted http:// link</a>
+      <p class="case-meta">
+        <span>High</span> <code>tests/testserver.py:23</code>
+      </p>
+      <details class="why">
+          <summary>Why</summary>
+          <p>Localhost HTTP in test code. Held for a human to accept.</p>
+        </details>
+      
+    </div>
+    <span class="chip sure" title="Judge’s confidence">95% sure</span>
+  </li><li class="case safe">
+    <span class="dot sev-high" aria-hidden="true"></span>
+    <div class="case-main">
+      <a class="case-title" href="case/case-1.html">Weak hash (MD5/SHA-1)</a>
+      <p class="case-meta">
+        <span>High</span> <code>src/streamlink/stream/hls/cache.py:42</code>
+      </p>
+      <details class="why">
+          <summary>Why</summary>
+          <p>MD5 here is a cache key, not a security control. Held for a human to accept.</p>
+        </details>
+      
+    </div>
+    <span class="chip sure" title="Judge’s confidence">91% sure</span>
+  </li>
+    </ul>
+  </section>
+    <section class="group fixed" id="fixed" aria-labelledby="fixed-title">
+    <h3 id="fixed-title">Fixed <span class="count">2</span></h3>
+    <ul class="cases">
+      <li class="case fixed">
+    <span class="dot sev-high" aria-hidden="true"></span>
+    <div class="case-main">
+      <a class="case-title" href="case/case-2.html">Unencrypted http:// link</a>
+      <p class="case-meta">
+        <span>High</span> <code>src/streamlink/plugins/playlist.py:88</code>
+      </p>
+      <details class="why">
+          <summary>Why</summary>
+          <p>External fetch over plain HTTP. Switch to HTTPS.</p>
+        </details>
+      <p class="case-proof">
+      <a href="https://github.com/vikram-choudhary03/streamlink/pull/41" rel="noopener noreferrer">PR #41 merged</a> ·
+      <a href="https://sonarcloud.io/summary/new_code?id=vikram-choudhary03_streamlink&amp;pullRequest=41" rel="noopener noreferrer">SonarQube gate passed</a>
+    </p>
+    </div>
+    <span class="chip fixed">Fixed by Tirion</span>
+  </li><li class="case fixed">
+    <span class="dot sev-high" aria-hidden="true"></span>
+    <div class="case-main">
+      <a class="case-title" href="case/case-3.html">Predictable random numbers</a>
+      <p class="case-meta">
+        <span>High</span> <code>src/streamlink/session/nonce.py:17</code>
+      </p>
+      <details class="why">
+          <summary>Why</summary>
+          <p>Security-relevant randomness must use the secrets module.</p>
+        </details>
+      <p class="case-proof">
+      <a href="https://github.com/vikram-choudhary03/streamlink/pull/43" rel="noopener noreferrer">PR #43 merged</a> ·
+      <a href="https://sonarcloud.io/summary/new_code?id=vikram-choudhary03_streamlink&amp;pullRequest=43" rel="noopener noreferrer">SonarQube gate passed</a>
+    </p>
+    </div>
+    <span class="chip fixed">Fixed by Tirion</span>
+  </li>
+    </ul>
+  </section>
+  </section> <section id="how" aria-labelledby="how-title">
+    <h2 id="how-title">How the court works</h2>
+    <p class="lede">Both sides argue before any verdict. Only the gate can merge a fix.</p>
+    <div class="route-wrap" tabindex="0" role="region" aria-label="Pipeline diagram">
+      <svg
+    class="route"
+    viewBox="0 0 980 170"
+    role="img"
+    aria-label="How the court works: Fetch, Investigate, Prosecute and Defend argue, Judge rules. Exploitable goes to a Tirion fix, then the SonarQube gate, then merge. Safe or unsure goes to you."
+  >
+    <path class="line main" d="M40 85H540" />
+    <path class="line up" d="M540 85L585 40H930" />
+    <path class="line down" d="M540 85L585 130H930" />
+    <g class="station">
+      <circle cx="40" cy="85" r="7" />
+      <text x="40" y="113" text-anchor="middle">Fetch</text>
+    </g> <g class="station">
+      <circle cx="165" cy="85" r="7" />
+      <text x="165" y="113" text-anchor="middle">Investigate</text>
+    </g>
+    <g class="station interchange">
+      <rect x="268" y="76" width="124" height="18" rx="9" />
+      <text x="330" y="113" text-anchor="middle">Prosecute ⇄ Defend</text>
+    </g>
+    <g class="station">
+      <circle cx="480" cy="85" r="7" />
+      <text x="480" y="113" text-anchor="middle">Judge</text>
+    </g>
+    <text class="branch" x="604" y="64">exploitable</text>
+    <text class="branch" x="604" y="116">safe or unsure</text>
+    <g class="station">
+      <circle cx="680" cy="40" r="7" />
+      <text x="680" y="24" text-anchor="middle">Tirion fix</text>
+    </g> <g class="station">
+      <circle cx="805" cy="40" r="7" />
+      <text x="805" y="24" text-anchor="middle">SonarQube gate</text>
+    </g>
+    <g class="station">
+      <circle cx="930" cy="40" r="7" />
+      <text x="930" y="24" text-anchor="middle">Merge</text>
+    </g>
+    <g class="station terminal">
+      <circle cx="930" cy="130" r="10" />
+      <text x="930" y="161" text-anchor="middle">You</text>
+    </g>
+  </svg>
+    </div>
+    <details class="more crew">
+    <summary>Which model each agent ran on</summary>
+    <dl><div>
+      <dt>Issue Fetcher</dt>
+      <dd>code, no AI</dd>
+    </div><div>
+      <dt>Investigator</dt>
+      <dd>claude-sonnet-5-5 · 4 calls</dd>
+    </div><div>
+      <dt>Prosecutor</dt>
+      <dd>claude-sonnet-5-5 · 5 calls</dd>
+    </div><div>
+      <dt>Defender</dt>
+      <dd>claude-sonnet-5-5 · 4 calls</dd>
+    </div><div>
+      <dt>Judge</dt>
+      <dd>claude-sonnet-5-5 · 5 calls</dd>
+    </div><div>
+      <dt>Fixer</dt>
+      <dd>Tirion</dd>
+    </div><div>
+      <dt>Verifier</dt>
+      <dd>code, no AI</dd>
+    </div><div>
+      <dt>Recorder</dt>
+      <dd>code, no AI</dd>
+    </div><div>
+      <dt>Reporter</dt>
+      <dd>code, no AI</dd>
+    </div></dl>
+  </details>
   </section></main>
         <footer>
-          Read-only report. Nothing here can change code or SonarQube: decisions are made on the
-          GitHub docket issue.
+          <p>
+            Filed by Agent Reporter · Built with Tirion · Running on Omega · Gated by SonarQube ·
+            <a href="precedents.html">Precedents</a>
+          </p>
         </footer>
       </body>
     </html> "
@@ -361,6 +623,7 @@ exports[`fixture run > renders the pages as recorded > precedents 1`] = `
         />
         <meta name="referrer" content="no-referrer" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light" />
         <title>Night Court precedents 2026-12-22</title>
         <link rel="stylesheet" href="style.css" />
       </head>
@@ -369,14 +632,21 @@ exports[`fixture run > renders the pages as recorded > precedents 1`] = `
       <strong>Sample data.</strong> This is the committed fixture run, not a real night.
     </p>
         <nav aria-label="Report">
-          <a class="brand" href="index.html">⚖️ Night Court</a>
-          <a href="precedents.html">Precedents</a>
+          <a class="brand" href="index.html"
+            ><svg class="mark-scales" viewBox="0 0 48 48" aria-hidden="true">
+    <circle cx="24" cy="24" r="22" />
+    <path
+      d="M24 11v24M15 35h18M13 16h22M24 11l-1.5 2.5h3zM13 16l-5 10h10zM35 16l-5 10h10zM8 26a5 3 0 0 0 10 0M30 26a5 3 0 0 0 10 0"
+    />
+  </svg><span>Night Court</span></a
+          >
+          <time class="nav-date" datetime="2026-12-22">Tue 22 Dec 2026</time>
         </nav>
         <main><header class="hero">
-      <p class="kicker">As of 2026-12-22</p>
       <h1>Precedents</h1>
+      <p class="lede">Past rulings the court may cite, as of 2026-12-22.</p>
     </header>
-    <div class="scroll" tabindex="0">
+    <section class="table-section"><div class="scroll" tabindex="0">
           <table>
             <caption>
               Rulings the court may cite. Only ratified ones have been confirmed by a human.
@@ -409,10 +679,12 @@ exports[`fixture run > renders the pages as recorded > precedents 1`] = `
       </tr>
             </tbody>
           </table>
-        </div></main>
+        </div></section></main>
         <footer>
-          Read-only report. Nothing here can change code or SonarQube: decisions are made on the
-          GitHub docket issue.
+          <p>
+            Filed by Agent Reporter · Built with Tirion · Running on Omega · Gated by SonarQube ·
+            <a href="precedents.html">Precedents</a>
+          </p>
         </footer>
       </body>
     </html> "

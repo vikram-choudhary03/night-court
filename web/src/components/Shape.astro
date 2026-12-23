@@ -1,0 +1,23 @@
+---
+/** A verdict's shape, so colour is never the only signal. Size follows severity when given. */
+interface Props {
+  kind: 'safe' | 'needs' | 'exploit' | 'fixed';
+  severity?: string | null;
+  class?: string;
+}
+
+const { kind, severity, class: extra = '' } = Astro.props;
+const SIZES: Record<string, string> = {
+  BLOCKER: 'size-3.5',
+  CRITICAL: 'size-3',
+  HIGH: 'size-3',
+  MAJOR: 'size-2.5',
+  MEDIUM: 'size-2.5',
+  MINOR: 'size-2',
+  LOW: 'size-2',
+  INFO: 'size-1.5',
+};
+const size = severity === undefined ? 'size-3' : (SIZES[severity ?? ''] ?? 'size-2.5');
+---
+
+<span class:list={['shape', `shape-${kind}`, size, extra]} aria-hidden="true"></span>

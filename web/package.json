@@ -1,0 +1,21 @@
+{
+  "name": "night-court-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Night Court morning report site: static Astro pages over the reporter's run view.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/anek-latin": "5.3.1",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@lucide/astro": "1.96.0",
+    "@tailwindcss/vite": "4.3.5",
+    "astro": "7.5.3",
+    "tailwindcss": "4.3.5"
+  }
+}

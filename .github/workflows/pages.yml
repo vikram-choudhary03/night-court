@@ -1,12 +1,18 @@
 name: Docket site
 
-# Publishes the court reporter's site/ to GitHub Pages. Needs no secrets. Pages must first be
-# enabled by a repository owner (Settings > Pages > Source: GitHub Actions); until the repository
-# variable PAGES_ENABLED is "true", a push builds the site but does not deploy it.
+# Publishes the morning report site (the Astro app in web/, built over the latest committed run in
+# runs/) to GitHub Pages. Needs no secrets. Pages must first be enabled by a repository owner
+# (Settings > Pages > Source: GitHub Actions); until the repository variable PAGES_ENABLED is
+# "true", a push builds the site but does not deploy it.
 on:
   push:
     branches: [main]
-    paths: ['runs/**', 'src/reporter/**', 'src/cli/report.ts', '.github/workflows/pages.yml']
+    paths:
+      - 'runs/**'
+      - 'src/reporter/**'
+      - 'src/cli/report.ts'
+      - 'web/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -28,11 +34,22 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      # Reports the committed run under runs/, or the clearly labelled sample when there is none.
-      - run: npm run report -- --fallback-fixture
+      - run: npm ci --ignore-scripts --prefix web
+      # Builds the latest committed run under runs/, or the clearly labelled sample when there is
+      # none (the site shows a "Sample data" banner then).
+      - name: Build the docket site
+        run: |
+          latest="$(find runs -mindepth 3 -maxdepth 3 -name events.jsonl -path '*/court-*' 2>/dev/null \
+            | sort | tail -n 1 || true)"
+          if [ -n "$latest" ]; then export NC_RUN_DIR="$(dirname "$latest")"; fi
+          npm run site:build
+        env:
+          NC_REPO: ${{ vars.TARGET_GH_REPO }}
+          NC_SONAR_PROJECT: ${{ vars.SONAR_TARGET_PROJECT }}
+          NC_DOCKET_URL: ${{ vars.DOCKET_ISSUE_URL }}
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: site
+          path: web/dist
 
   deploy:
     needs: build

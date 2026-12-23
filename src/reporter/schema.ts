@@ -10,6 +10,8 @@ export const HeadlineSchema = z.object({
   /** Cases the run said it would hear (`run.started`), when it said. */
   casesOnDocket: count.nullable(),
   durationSeconds: count,
+  /** Seconds the court was down (crash to resume) within `durationSeconds`; 0 for older reports. */
+  downSeconds: count.default(0),
   /** Fix PRs that passed the SonarQube quality gate. */
   fixesMerged: count,
   ruledSafe: count,
@@ -55,6 +57,15 @@ export const FixedCaseSchema = CaseRefSchema.extend({
 });
 export type FixedCase = z.infer<typeof FixedCaseSchema>;
 
+/** One thing that went wrong in the night, and what the court did about it. Plain text. */
+export const TroubleSchema = z.object({
+  kind: z.string().regex(/^[a-z_]{1,40}$/),
+  count: count,
+  title: z.string().max(400),
+  handled: z.string().max(400),
+});
+export type TroubleRef = z.infer<typeof TroubleSchema>;
+
 export const ReportSchema = z.object({
   schemaVersion: z.literal(1),
   /** True for the committed fixture run: consumers must not present it as a real night. */
@@ -67,5 +78,7 @@ export const ReportSchema = z.object({
   hungJuries: z.array(HungJurySchema),
   needsHuman: z.array(CaseRefSchema),
   fixed: z.array(FixedCaseSchema),
+  /** What went wrong, worst first. Older reports have none. */
+  troubles: z.array(TroubleSchema).default([]),
 });
 export type Report = z.infer<typeof ReportSchema>;
