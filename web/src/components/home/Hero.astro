@@ -1,0 +1,196 @@
+---
+/**
+ * The verdict first. A full-sentence headline with the numbers, one reassurance line, the
+ * character of the night; then one white sheet: the number that needs you, set huge, beside a
+ * unit chart of every real case (one square each, linked to its page, severity order); the stamps
+ * are the chart's legend. Under it, what dragged the night down as thin bars with denominators.
+ * Right: how the court works, the real five-step sequence. Every number comes from the run.
+ */
+import { ArrowDown, ArrowUpRight, BadgeCheck, Hourglass, ShieldAlert, Wrench } from '@lucide/astro';
+import { bySeverity, istTime } from '../../../../src/reporter/docket-page.js';
+import { hm } from '../../../../src/reporter/night.js';
+import type { SiteRun } from '../../lib/run';
+import { rel } from '../../lib/paths';
+
+interface Props {
+  run: SiteRun;
+}
+const { run } = Astro.props;
+const { view, report, links, docketHref } = run;
+const h = report.headline;
+const s = view.stats;
+const night = view.night;
+
+const heard = h.casesHeard;
+const open = h.hungJuries + h.needsHuman;
+const safe = h.ruledSafe;
+const fixed = h.fixesMerged;
+const exploitable = view.cases.filter((c) => c.verdict === 'EXPLOITABLE' && c.outcome !== 'fixed').length;
+const prsOpened = view.cases.some((c) => c.prNumbers.length > 0);
+const clock = (iso: string) => istTime(iso).replace(' IST', '');
+const span = `${clock(s.startedAt)}–${istTime(s.endedAt)}`;
+
+const reassurance =
+  fixed === 0 && !prsOpened
+    ? 'No code was changed: 0 fixes applied.'
+    : fixed === 0
+      ? 'No fix was merged: every proposed change is still a pull request.'
+      : `${fixed} ${fixed === 1 ? 'fix was' : 'fixes were'} merged after SonarQube passed them.`;
+const character =
+  open > 0 && open >= safe / 2
+    ? `A cautious night: the court refused to guess on ${open} ${open === 1 ? 'case' : 'cases'}.`
+    : open > 0
+      ? `A decisive night: only ${open} ${open === 1 ? 'case' : 'cases'} left for you.`
+      : 'A clean night: nothing left for you to decide.';
+
+// One square per case: needs-you first, then exploitable, fixed, safe; most severe first within each.
+const ORDER = { needs_human: 0, hung: 0, fixed: 2, safe: 3 } as const;
+const cells = [...view.cases]
+  .sort((a, b) => ORDER[a.outcome] - ORDER[b.outcome] || bySeverity(a, b))
+  .map((c) => {
+    const kind = c.outcome === 'safe' ? 'safe' : c.outcome === 'fixed' ? 'fixed' : c.verdict === 'EXPLOITABLE' ? 'exploit' : 'needs';
+    return { href: rel(Astro.url, c.page), kind, title: `${c.title}${c.file ? ` · ${c.file}` : ''} · ${(c.severity ?? '').toLowerCase()}` };
+  });
+const CELL = {
+  needs: 'bg-needs-mark hover:bg-checking',
+  exploit: 'bg-margin',
+  fixed: 'bg-stamp',
+  safe: 'bg-[#b9d6cd] hover:bg-up',
+} as const;
+
+const legend = [
+  { n: open, label: 'Your call', Icon: Hourglass, tone: 'text-checking', dashed: true },
+  ...(exploitable > 0 ? [{ n: exploitable, label: 'Exploitable', Icon: ShieldAlert, tone: 'text-margin', dashed: false }] : []),
+  { n: safe, label: 'Safe', Icon: BadgeCheck, tone: 'text-up-text', dashed: false },
+  { n: fixed, label: 'Fixed', Icon: Wrench, tone: 'text-stamp', dashed: fixed === 0 },
+];
+
+// What dragged the night down, each with its denominator.
+const trouble = (kind: string) => night.troubles.find((t) => t.kind === kind)?.count ?? 0;
+const totalCalls = s.agents.reduce((sum, a) => sum + a.calls, 0);
+const refused = trouble('model_busy') + trouble('quota');
+const down = h.downSeconds || night.downSeconds;
+const contributors = [
+  { label: 'Unreadable rulings', value: trouble('unreadable'), of: heard, text: `${trouble('unreadable')}/${heard}` },
+  { label: 'One-sided hearings', value: trouble('one_sided'), of: heard, text: `${trouble('one_sided')}/${heard}` },
+  { label: 'Model calls refused', value: refused, of: Math.max(totalCalls, refused), text: `${refused}/${totalCalls}` },
+  { label: 'Offline', value: down, of: Math.max(h.durationSeconds, 1), text: `${hm(down)} of ${hm(h.durationSeconds)}` },
+].filter((c) => c.value > 0);
+const BAR_W = 200;
+
+const steps = [
+  ['SonarQube flags it', 'Every open security finding on the repo goes on the docket.'],
+  ['Prosecutor and Defender argue', 'One AI tries to exploit the code, another defends it, both citing evidence.'],
+  ['The Judge rules', 'SAFE, EXPLOITABLE, or UNSURE when the hearing was weak.'],
+  ['Tirion fixes, SonarQube gates', 'Exploitable code gets a fix PR that must pass the quality gate.'],
+  ['You sign off', 'Nothing is closed or merged until you click.'],
+];
+---
+
+<section class="page grid gap-x-14 gap-y-10 pt-12 pb-14 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_17rem]" aria-labelledby="verdict-title">
+  <div class="min-w-0">
+    <p class="text-[14px] text-pencil">
+      Overnight in <a href={`https://github.com/${links.repo}`} class="font-semibold text-ink no-underline hover:underline">{links.repo}</a>
+      <span class="num whitespace-nowrap"> · {span}</span>
+    </p>
+    <h1 id="verdict-title" class="wide settle mt-3 max-w-[24ch] text-[clamp(2rem,1.3rem+2.6vw,3.25rem)] leading-[1.06] font-[680] tracking-[-0.02em] text-ink">
+      The court heard {heard} security findings. {safe} look safe. {open} {open === 1 ? 'is' : 'are'} waiting for you.
+    </h1>
+    <p class="settle settle-2 mt-4 text-[18px] leading-[26px] font-semibold text-ink">{reassurance}</p>
+    <p class="settle settle-2 mt-1 text-[16px] leading-[24px] text-pencil">{character}</p>
+
+    <div class="leaf settle settle-3 mt-8 p-5 sm:p-7">
+      <div class="grid items-start gap-7 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-10">
+        <div>
+          <span class="num wide block text-[clamp(5.5rem,4rem+6vw,8.5rem)] leading-[0.82] font-[720] tracking-[-0.03em] text-ink">{open}</span>
+          <span class="mt-3 flex items-center gap-2 text-[16px] font-semibold text-checking">
+            <span class="stamp stamp-tilt stamp-land border-dashed text-checking"><Hourglass size={13} stroke-width={2.25} aria-hidden="true" />Your call</span>
+            need your decision
+          </span>
+        </div>
+
+        <div class="min-w-0">
+          <p class="text-[13.5px] text-pencil">
+            Every case, one square each. Open any to read the hearing.
+          </p>
+          <ul class="mt-2.5 grid grid-cols-[repeat(12,minmax(0,1fr))] gap-[5px] sm:max-w-[26rem]" aria-label={`${heard} cases: ${open} your call, ${safe} safe, ${fixed} fixed`}>
+            {
+              cells.map((c) => (
+                <li>
+                  <a href={c.href} title={c.title} class:list={['press block aspect-square rounded-[2px]', CELL[c.kind as keyof typeof CELL]]}>
+                    <span class="sr-only">{c.title}</span>
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+          <ul class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2.5" aria-label="Legend">
+            {
+              legend.map((l, i) => (
+                <li class="flex items-center gap-1.5">
+                  <span class:list={['stamp stamp-tilt stamp-land', `land-${i + 1}`, l.tone, l.dashed && 'border-dashed']}>
+                    <l.Icon size={13} stroke-width={2.25} aria-hidden="true" />
+                    <span class="num">{l.n}</span> {l.label}
+                  </span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </div>
+
+      <div class="mt-7 flex flex-col gap-3 border-t border-rule-soft pt-6 sm:flex-row sm:items-center">
+        <a href={docketHref} class="btn-primary justify-center">
+          Decide all {heard} on GitHub
+          <ArrowUpRight size={18} stroke-width={2.25} aria-hidden="true" />
+        </a>
+        <a href="#what-went-wrong" class="btn-quiet justify-center">
+          What went wrong
+          <span class="num rounded-[3px] bg-margin-wash px-1.5 text-[13px] font-semibold text-margin">{night.troubles.length}</span>
+          <ArrowDown size={16} stroke-width={2} aria-hidden="true" />
+        </a>
+        <span class="text-[13px] text-pencil sm:ml-1">
+          {h.agentsMarkedSafe === 0 ? 'No agent closed anything.' : `${h.agentsMarkedSafe} closed by an agent.`}
+        </span>
+      </div>
+    </div>
+
+    {
+      contributors.length > 0 && (
+        <div class="mt-7">
+          <h2 class="condensed text-[13px] font-semibold text-ink">What made the night harder</h2>
+          <ul class="mt-2 grid gap-x-10 sm:grid-cols-2">
+            {contributors.map((c) => (
+              <li class="ledger-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2.5 sm:[&:nth-child(2)]:border-t-0">
+                <span class="text-[14.5px] text-ink">{c.label}</span>
+                <span class="num text-[14.5px] font-semibold text-ink">{c.text}</span>
+                <svg viewBox={`0 0 ${BAR_W} 4`} preserveAspectRatio="none" class="col-span-2 block h-1 w-full" aria-hidden="true">
+                  <rect width={BAR_W} height="4" rx="2" fill="#e9ede8" />
+                  <rect width={Math.max(3, (c.value / c.of) * BAR_W)} height="4" rx="2" fill="#3a4252" />
+                </svg>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    }
+  </div>
+
+  <aside class="lg:pt-[8.5rem]" aria-labelledby="how-title">
+    <h2 id="how-title" class="condensed text-[13px] font-semibold text-ink">How the court works</h2>
+    <ol class="mt-3 space-y-3.5">
+      {
+        steps.map(([title, body], i) => (
+          <li class="flex gap-3">
+            <span class="num mt-px grid size-6 shrink-0 place-items-center rounded-full border-[1.5px] border-stamp text-[12px] font-semibold text-stamp">
+              {i + 1}
+            </span>
+            <span class="text-[14.5px] leading-[21px] text-ink">
+              <strong class="font-semibold">{title}.</strong> <span class="text-pencil">{body}</span>
+            </span>
+          </li>
+        ))
+      }
+    </ol>
+  </aside>
+</section>

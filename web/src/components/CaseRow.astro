@@ -1,0 +1,66 @@
+---
+/**
+ * One case on the docket: shape (sized by severity), name linking to the case page, where it is,
+ * a reason or confidence chip, and the judge's "why" folded away.
+ */
+import { ChevronRight, Info } from '@lucide/astro';
+import { caseName, severityWord, where } from '../../../src/reporter/docket-page.js';
+import type { CaseView } from '../../../src/reporter/model.js';
+import { oneLine } from '../../../src/reporter/sanitize.js';
+import { disclosureFor } from '../lib/disclosures';
+import { rel } from '../lib/paths';
+import Shape from './Shape.astro';
+
+interface Props {
+  c: CaseView;
+  shape: 'safe' | 'needs' | 'exploit' | 'fixed';
+  chip?: string | undefined;
+  chipTone?: 'safe' | 'needs' | 'fixed' | 'exploit';
+  why: string;
+}
+
+const { c, shape, chip, chipTone = 'needs', why } = Astro.props;
+const at = where(c);
+const planted = disclosureFor(c.file);
+---
+
+<li class="group/row grid grid-cols-[1.25rem_1fr] gap-x-3 border-t border-rule py-4 first:border-t-0">
+  <span class="flex h-6 items-center justify-center">
+    <Shape kind={shape} severity={c.severity} />
+  </span>
+  <div class="min-w-0">
+    <a
+      href={rel(Astro.url, c.page)}
+      class="font-semibold tracking-[-0.01em] text-ink no-underline decoration-rule underline-offset-4 hover:underline"
+      >{caseName(c)}</a
+    >
+    <p class="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted">
+      <span>{severityWord(c.severity)}</span>
+      {at !== null && <code class="min-w-0 text-[0.8125rem] [overflow-wrap:anywhere] text-ink-2/80">{at}</code>}
+    </p>
+    {
+      (chip !== undefined || planted !== null) && (
+        <p class="mt-2 flex flex-wrap items-center gap-1.5">
+          {chip !== undefined && <span class:list={['chip', `chip-${chipTone}`]}>{chip}</span>}
+          {planted !== null && (
+            <span class="chip gap-1 border border-rule text-ink-2" title={planted}>
+              <Info size={13} aria-hidden="true" />
+              Planted test
+            </span>
+          )}
+        </p>
+      )
+    }
+    {
+      why !== '' && (
+        <details class="mt-1.5 text-sm">
+          <summary class="inline-flex items-center gap-1 rounded text-muted hover:text-ink">
+            <ChevronRight size={14} class="disclosure" aria-hidden="true" />
+            Why
+          </summary>
+          <p class="mt-2 max-w-[68ch] leading-relaxed text-ink-2">{oneLine(why, 280)}</p>
+        </details>
+      )
+    }
+  </div>
+</li>

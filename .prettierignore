@@ -4,6 +4,10 @@ coverage/
 .omega/
 runs/
 site/
+web/node_modules/
+web/dist/
+web/.astro/
+web/package-lock.json
 .plan/
 package-lock.json
 # Verbatim rules text from the PLAYBOOK; markdown formatting would mangle the globs.
@@ -14,3 +18,6 @@ docs/feedback-evidence/
 docs/sample-case.md
 # src/log test fixtures (raw JSONL, generated minutes snapshot) must stay byte-exact.
 src/log/fixtures/
+# Local-only design notes, not part of the repo.
+.impeccable/
+PRODUCT.md

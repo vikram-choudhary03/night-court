@@ -18,6 +18,7 @@
     "court": "tsx src/cli/court.ts",
     "watch": "tsx src/cli/watch.ts",
     "report": "tsx src/cli/report.ts",
+    "site:build": "npm --prefix web run build",
     "sample-case": "tsx scripts/sample-case.ts",
     "omega-check": "tsx src/cli/omegaCheck.ts",
     "notify": "tsx src/cli/notify.ts",

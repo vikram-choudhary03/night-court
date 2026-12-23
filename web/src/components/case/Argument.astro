@@ -1,0 +1,92 @@
+---
+/**
+ * One side of the hearing. The first two points are shown; the rest, and the attack path, fold
+ * away so the page stays short unless the reader chooses to read on.
+ */
+import { ChevronRight } from '@lucide/astro';
+import type { ArgumentView } from '../../../../src/reporter/model.js';
+import Prose from './Prose.astro';
+
+interface Props {
+  side: 'prosecution' | 'defense';
+  argument: ArgumentView | null;
+  /** Evidence ids that exist on this page, so a citation can link to them. */
+  known?: readonly string[];
+}
+
+const { side, argument, known = [] } = Astro.props;
+const title = side === 'prosecution' ? 'Prosecution' : 'Defence';
+const stance = side === 'prosecution' ? 'says it is exploitable' : 'says it is safe';
+const SHOWN = 2;
+const shown = argument?.claims.slice(0, SHOWN) ?? [];
+const rest = argument?.claims.slice(SHOWN) ?? [];
+const cites = argument?.evidenceRefs ?? [];
+const hasMore = rest.length > 0 || (argument?.attackPath ?? null) !== null;
+---
+
+<section aria-labelledby={`side-${side}`} class="min-w-0">
+  <h3 id={`side-${side}`} class="flex items-baseline gap-2 text-[1.0625rem] font-semibold">
+    {title}
+    <span class="text-[0.9375rem] font-normal text-muted">{stance}</span>
+  </h3>
+  {
+    argument === null ? (
+      <p class="mt-3 max-w-[65ch] text-[0.9375rem] leading-relaxed text-muted">
+        No usable argument came back from this side. The court treats that as a reason to ask you,
+        not as a point for the other side.
+      </p>
+    ) : (
+      <>
+        <ol class="mt-3 max-w-[65ch] space-y-3 text-[0.9375rem] leading-relaxed text-ink-2">
+          {shown.map((claim) => (
+            <li>
+              <Prose text={claim} />
+            </li>
+          ))}
+        </ol>
+        {hasMore && (
+          <details class="group mt-3 max-w-[65ch]">
+            <summary class="inline-flex items-center gap-1 rounded-md text-[0.9375rem] font-medium text-safe hover:underline">
+              <ChevronRight size={16} class="disclosure" aria-hidden="true" />
+              {rest.length > 0
+                ? `Read the rest (${rest.length} more ${rest.length === 1 ? 'point' : 'points'})`
+                : 'Read the attack path'}
+            </summary>
+            <ol
+              start={SHOWN + 1}
+              class="mt-3 space-y-3 text-[0.9375rem] leading-relaxed text-ink-2"
+            >
+              {rest.map((claim) => (
+                <li>
+                  <Prose text={claim} />
+                </li>
+              ))}
+            </ol>
+            {argument.attackPath !== null && (
+              <p class="mt-4 text-[0.9375rem] leading-relaxed text-ink-2">
+                <strong class="font-semibold text-ink">Attack path.</strong>{' '}
+                <Prose text={argument.attackPath} />
+              </p>
+            )}
+          </details>
+        )}
+        {cites.length > 0 && (
+          <p class="mt-3 text-[0.8125rem] text-muted">
+            Cites {cites.map((ref, i) => (
+              <>
+                {i > 0 && ', '}
+                {known.includes(ref) ? (
+                  <a class="link-quiet font-mono text-[0.75rem]" href={`#ev-${ref}`}>
+                    {ref}
+                  </a>
+                ) : (
+                  <span class="font-mono text-[0.75rem]">{ref}</span>
+                )}
+              </>
+            ))}
+          </p>
+        )}
+      </>
+    )
+  }
+</section>

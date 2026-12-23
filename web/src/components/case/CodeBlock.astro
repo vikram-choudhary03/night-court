@@ -1,0 +1,54 @@
+---
+/**
+ * A code excerpt with real line numbers; the flagged line is marked (tint + a "flagged" word, so
+ * colour is never alone). Monospace lives here and nowhere else on the page.
+ */
+import type { Snippet } from '../../../../src/reporter/model.js';
+
+interface Props {
+  snippet: Snippet;
+  /** The line SonarQube flagged, if it falls inside the excerpt. */
+  mark?: number | null;
+  caption?: string;
+}
+
+const { snippet, mark = null, caption } = Astro.props;
+const lines = snippet.code.replace(/\n+$/, '').split('\n');
+const label =
+  caption ??
+  `${snippet.file}, ${
+    snippet.startLine === snippet.endLine
+      ? `line ${snippet.startLine}`
+      : `lines ${snippet.startLine}–${snippet.endLine}`
+  }`;
+---
+
+<figure class="overflow-hidden rounded-panel border border-rule bg-[#f4f6f9]">
+  <figcaption
+    class="flex items-baseline justify-between gap-4 border-b border-rule px-4 py-2.5 text-[0.8125rem] text-muted"
+  >
+    <span class="truncate font-mono">{label}</span>
+    {
+      mark !== null && mark >= snippet.startLine && mark <= snippet.endLine && (
+        <span class="shrink-0">Line {mark} flagged</span>
+      )
+    }
+  </figcaption>
+  <pre
+    tabindex="0"
+    class="scroll-x py-3 text-[0.8125rem] leading-6 text-ink-2 focus-visible:outline-offset-[-2px]"><code class="block min-w-max">{
+    lines.map((text, i) => {
+      const n = snippet.startLine + i;
+      const flagged = n === mark;
+      return (
+        <span
+          data-n={n}
+          class:list={[
+            'block pr-6 pl-14 before:-ml-11 before:inline-block before:w-8 before:pr-3 before:text-right before:text-faint before:content-[attr(data-n)] before:select-none',
+            flagged && 'bg-needs-wash text-ink before:text-[#8a4a00] before:font-semibold',
+          ]}
+        >{text === '' ? ' ' : text}</span>
+      );
+    })
+  }</code></pre>
+</figure>

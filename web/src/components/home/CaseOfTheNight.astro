@@ -1,0 +1,201 @@
+---
+/**
+ * Case of the night: the one hearing worth reading over coffee, as a court transcript on a white
+ * sheet. Speakers sit in a narrow left column (condensed caps), their words on ruled lines to the
+ * right of a margin rule, trimmed to a sentence or two with the full record a click away. A side
+ * that said nothing is shown saying nothing. The judge's lean and the court's next step land as
+ * rubber stamps. Every word comes from the run (see lib/drama.ts); nothing is written for effect.
+ */
+import {
+  ArrowRight,
+  BadgeCheck,
+  CircleHelp,
+  FlaskConical,
+  Hand,
+  MicOff,
+  ShieldAlert,
+} from '@lucide/astro';
+import type { SiteRun } from '../../lib/run';
+import { caseOfTheNight, type Role } from '../../lib/drama';
+import { rel } from '../../lib/paths';
+import { severityWord, type Face } from '../case/story';
+
+interface Props {
+  run: SiteRun;
+}
+
+const { run } = Astro.props;
+const night = caseOfTheNight(run.view.cases);
+
+const SPEAKER: Record<Role, string> = {
+  prosecutor: 'Prosecution',
+  defender: 'Defence',
+  judge: 'Judge',
+  court: 'Court',
+};
+
+/** The judge's lean: red only for exploitable. */
+const STANCE: Record<Face, { tone: string; Icon: typeof ShieldAlert }> = {
+  exploit: { tone: 'text-margin', Icon: ShieldAlert },
+  needs: { tone: 'text-checking', Icon: CircleHelp },
+  safe: { tone: 'text-up-text', Icon: BadgeCheck },
+  fixed: { tone: 'text-stamp', Icon: BadgeCheck },
+};
+
+/** The court's next step: violet stamp ink is the "your move" colour. */
+const NEXT: Record<Face, { tone: string; Icon: typeof Hand }> = {
+  needs: { tone: 'text-stamp', Icon: Hand },
+  exploit: { tone: 'text-margin', Icon: ShieldAlert },
+  safe: { tone: 'text-up-text', Icon: BadgeCheck },
+  fixed: { tone: 'text-stamp', Icon: BadgeCheck },
+};
+
+const href = night === null ? '' : rel(Astro.url, night.case.page);
+const lines = night?.lines ?? [];
+const next = night === null ? null : NEXT[night.stamp.face];
+const anyCut = lines.some((l) => l.cut);
+---
+
+{
+  night !== null && next !== null && (
+    <section id="case-of-the-night" class="page scroll-mt-20 py-14" aria-labelledby="cotn-title">
+      <header class="max-w-[62ch]">
+        <h2 id="cotn-title" class="section-title">
+          Case of the night
+        </h2>
+        <p class="mt-2 text-[1.0625rem] leading-relaxed text-ink-2">{night.hook}</p>
+      </header>
+
+      <article class="leaf mt-7 overflow-hidden" aria-labelledby="cotn-case">
+        <header class="px-5 pb-5 pt-6 sm:px-8">
+          <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+            <h3
+              id="cotn-case"
+              class="wide max-w-[30ch] text-[1.4375rem] font-semibold leading-[1.15] tracking-[-0.015em] text-ink sm:text-[1.75rem]"
+            >
+              {night.title}
+            </h3>
+            {night.planted !== null && (
+              <span class="stamp stamp-tilt mt-1 text-ink-2">
+                <FlaskConical size={13} stroke-width={2.25} aria-hidden="true" />
+                Planted test
+              </span>
+            )}
+          </div>
+          <p class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.9375rem] text-pencil">
+            <span class="condensed font-semibold text-ink-2">
+              {severityWord(night.case.severity)}
+            </span>
+            {night.where !== null && (
+              <code class="min-w-0 text-[0.8125rem] text-ink-2 [overflow-wrap:anywhere]">
+                {night.where}
+              </code>
+            )}
+            {night.codeLine !== null && (
+              <code
+                class="rounded-[3px] bg-well px-1.5 py-0.5 text-[0.8125rem] text-margin"
+                title="The flagged line"
+              >
+                {night.codeLine}
+              </code>
+            )}
+          </p>
+          {night.planted !== null && (
+            <p class="mt-3 max-w-[72ch] text-[0.875rem] leading-snug text-pencil">
+              {night.planted}
+            </p>
+          )}
+        </header>
+
+        <ol class="border-t border-rule" aria-label="The hearing, trimmed">
+          {lines.map((l, i) => {
+            const first = lines[i - 1]?.role !== l.role;
+            const parts = l.text.split(/`([^`\n]+)`/);
+            const stance = l.stance === null ? null : STANCE[l.stance.face];
+            return (
+              <li class="ledger-row grid sm:grid-cols-[8.5rem_minmax(0,1fr)]">
+                <div class:list={['px-5 sm:py-4 sm:pl-8 sm:pr-3', first ? 'pt-4' : 'max-sm:h-0']}>
+                  <span
+                    class:list={[
+                      'condensed text-[0.75rem] font-semibold uppercase leading-4 tracking-[0.08em]',
+                      l.role === 'judge' ? 'text-ink' : 'text-pencil',
+                      !first && 'sr-only',
+                    ]}
+                  >
+                    {SPEAKER[l.role]}
+                  </span>
+                </div>
+                <div
+                  class:list={[
+                    'px-5 pb-4 sm:border-l sm:border-margin/25 sm:py-4 sm:pl-6 sm:pr-8',
+                    first ? 'pt-1' : 'pt-4',
+                  ]}
+                >
+                  {l.silent ? (
+                    <p class="flex max-w-[66ch] items-start gap-2 text-[1rem] leading-[1.6] text-pencil">
+                      <MicOff size={16} class="mt-[0.3rem] flex-none" aria-hidden="true" />
+                      <span>{l.text}</span>
+                    </p>
+                  ) : (
+                    <p
+                      class:list={[
+                        'max-w-[66ch] text-[1.0625rem] leading-[1.6]',
+                        l.role === 'court' ? 'font-medium text-ink-2' : 'text-ink',
+                      ]}
+                    >
+                      {parts.map((part, j) =>
+                        j % 2 === 1 ? (
+                          <code class="rounded-[3px] bg-well px-1 py-px text-[0.85em] text-ink">
+                            {part}
+                          </code>
+                        ) : (
+                          part
+                        ),
+                      )}
+                      {l.cut && (
+                        <a
+                          href={href}
+                          class="link-quiet ml-1 whitespace-nowrap text-[0.875rem] text-pencil"
+                          aria-label={`Read all of the ${SPEAKER[l.role].toLowerCase()}'s words on the case page`}
+                        >
+                          more
+                        </a>
+                      )}
+                    </p>
+                  )}
+                  {stance !== null && l.stance !== null && (
+                    <p class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <span class:list={['stamp stamp-tilt', stance.tone]}>
+                        <stance.Icon size={13} stroke-width={2.25} aria-hidden="true" />
+                        {l.stance.word}
+                      </span>
+                      {l.sure !== null && (
+                        <span class="num text-[0.875rem] text-pencil">{l.sure}</span>
+                      )}
+                    </p>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        <footer class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-rule px-5 py-5 sm:px-8">
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <span class:list={['stamp stamp-lg stamp-tilt', next.tone]}>
+              <next.Icon size={16} stroke-width={2.25} aria-hidden="true" />
+              {night.stamp.word}
+            </span>
+            {anyCut && (
+              <span class="text-[0.875rem] text-pencil">Trimmed. Every word is on the case page.</span>
+            )}
+          </div>
+          <a href={href} class="btn-quiet press">
+            Read the full hearing
+            <ArrowRight size={16} aria-hidden="true" />
+          </a>
+        </footer>
+      </article>
+    </section>
+  )
+}

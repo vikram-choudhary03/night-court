@@ -1,0 +1,239 @@
+---
+/**
+ * One case. Answers in five seconds: what was flagged, what the court decided, why (one sentence),
+ * what to do. Both sides, the evidence and the hearing follow; long text folds away.
+ */
+import { ArrowLeft, ArrowUpRight, ChevronRight, Info } from '@lucide/astro';
+import Argument from '../../components/case/Argument.astro';
+import CodeBlock from '../../components/case/CodeBlock.astro';
+import Hearing from '../../components/case/Hearing.astro';
+import Prose from '../../components/case/Prose.astro';
+import VerdictPanel from '../../components/case/VerdictPanel.astro';
+import {
+  beatsOf,
+  caseEvents,
+  heardSpan,
+  logLines,
+  severitySize,
+  severityWord,
+  sideOf,
+  verdictOf,
+} from '../../components/case/story';
+import Base from '../../layouts/Base.astro';
+import { disclosureFor } from '../../lib/disclosures';
+import { rel } from '../../lib/paths';
+import { getRun } from '../../lib/run';
+import { prUrl, sonarIssueUrl, sonarPrUrl } from '../../../../src/reporter/links.js';
+import type { CaseView } from '../../../../src/reporter/model.js';
+import { hasRuleTitle, ruleTitle } from '../../../../src/sonar/ruleTitles.js';
+
+export async function getStaticPaths() {
+  const { view } = await getRun();
+  return view.cases.map((c) => ({
+    params: { id: c.page.replace(/^case\//, '').replace(/\.html$/, '') },
+    props: { c },
+  }));
+}
+
+interface Props {
+  c: CaseView;
+}
+
+const { c } = Astro.props;
+const { view, links, docketHref, sample } = await getRun();
+
+const named = hasRuleTitle(c.rule);
+const title = named ? ruleTitle(c.rule) : c.title;
+const where = c.file === null ? null : `${c.file}${c.line === null ? '' : `:${c.line}`}`;
+const issueHref = c.sonarIssueKey === null ? null : sonarIssueUrl(links, c.sonarIssueKey);
+const planted = disclosureFor(c.file);
+
+const verdict = verdictOf(c);
+const prosecution = sideOf(c.arguments, 'prosecution');
+const defence = sideOf(c.arguments, 'defense');
+
+const events = await caseEvents(c);
+const beats = beatsOf(events, c);
+const log = logLines(events);
+const span = heardSpan(events);
+
+// The case file usually repeats the flagged code as its first evidence item: show it once.
+const evidence = c.evidence.map((item) => ({
+  ...item,
+  isFlagged: item.snippet !== null && item.snippet.code === c.flagged?.code,
+}));
+const knownIds = evidence.map((item) => item.id);
+
+const proof = c.prNumbers.flatMap((n) => [
+  { href: prUrl(links, n), label: `Pull request #${n}${n === c.mergedPr ? ' (merged)' : ''}` },
+  { href: sonarPrUrl(links, n), label: `SonarQube gate on #${n}` },
+]);
+
+const home = rel(Astro.url, 'index.html');
+const precedentsHref = rel(Astro.url, 'precedents.html');
+const KIND: Readonly<Record<string, string>> = {
+  code: 'Code',
+  rule: 'Rule',
+  sonar_issue: 'SonarQube',
+  caller: 'Caller',
+  git: 'Git history',
+  note: 'Note',
+  git_blame: 'Git blame',
+  git_log: 'Git history',
+  data_flow: 'Data flow',
+};
+---
+
+<Base title={`${title} · Night Court ${view.date}`} date={view.date} sample={sample}>
+  <article class="page">
+    <a
+      href={home}
+      class="group -ml-1 inline-flex items-center gap-1.5 rounded-full px-1 py-1 text-[0.9375rem] font-medium text-muted no-underline hover:text-ink"
+    >
+      <ArrowLeft
+        size={17}
+        class="transition-transform duration-200 group-hover:-translate-x-0.5"
+        aria-hidden="true"
+      />
+      The docket
+    </a>
+
+    <header class="mt-6 max-w-[60rem]">
+      <h1
+        class="text-[clamp(1.75rem,1.35rem+1.9vw,2.75rem)] leading-[1.1] font-semibold tracking-[-0.025em] text-ink"
+      >
+        {title}
+      </h1>
+      <p class="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.9375rem] text-muted">
+        <span class="inline-flex items-center gap-2 font-medium text-ink-2">
+          <span class="grid size-3 place-items-center" aria-hidden="true">
+            <span class:list={['rounded-full bg-ink-2', severitySize(c.severity)]}></span>
+          </span>
+          {severityWord(c.severity)}
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>{c.rule}</span>
+        {
+          where !== null && (
+            <>
+              <span aria-hidden="true">·</span>
+              {issueHref === null ? (
+                <span class="break-all">{where}</span>
+              ) : (
+                <a class="link-quiet inline-flex items-center gap-0.5 break-all" href={issueHref}>
+                  {where}
+                  <ArrowUpRight size={14} aria-hidden="true" />
+                  <span class="sr-only">(open in SonarQube)</span>
+                </a>
+              )}
+            </>
+          )
+        }
+      </p>
+      {
+        named && c.title !== title && (
+          <p class="mt-2 text-[0.9375rem] text-muted">SonarQube says: “{c.title}”</p>
+        )
+      }
+      {
+        planted !== null && (
+          <p
+            role="note"
+            class="mt-4 flex max-w-[68ch] items-start gap-2 rounded-lg border border-rule px-3 py-2.5 text-[0.9375rem] leading-relaxed text-ink-2"
+          >
+            <Info size={17} class="mt-[0.2rem] flex-none text-muted" aria-hidden="true" />
+            <span>{planted}</span>
+          </p>
+        )
+      }
+    </header>
+
+    <div class="mt-8 max-w-[60rem]">
+      <VerdictPanel verdict={verdict} docketHref={docketHref} proof={proof} />
+    </div>
+
+    <section aria-labelledby="sides-title" class="mt-20 max-w-[60rem]">
+      <h2 id="sides-title" class="text-xl font-semibold tracking-[-0.015em]">Both sides</h2>
+      <div class="mt-6 grid gap-12 md:grid-cols-2 md:gap-0 md:divide-x md:divide-rule">
+        <div class="md:pr-10">
+          <Argument side="prosecution" argument={prosecution.argument} known={knownIds} />
+        </div>
+        <div class="md:pl-10">
+          <Argument side="defense" argument={defence.argument} known={knownIds} />
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="evidence-title" class="mt-20 max-w-[60rem]">
+      <h2 id="evidence-title" class="text-xl font-semibold tracking-[-0.015em]">
+        Evidence<span class="section-count">{evidence.length}</span>
+      </h2>
+      {
+        c.flagged !== null && c.flagged.code !== '' && (
+          <div class="mt-5">
+            <CodeBlock snippet={c.flagged} mark={c.line} />
+          </div>
+        )
+      }
+      {
+        evidence.length === 0 ? (
+          <p class="mt-4 text-muted">No case file was stored for this case.</p>
+        ) : (
+          <ul class="mt-6 divide-y divide-rule border-y border-rule">
+            {evidence.map((item) => (
+              <li id={`ev-${item.id}`} class="scroll-mt-6 py-3.5">
+                <div class="grid grid-cols-[4.5rem_1fr] items-baseline gap-x-4 sm:grid-cols-[6rem_1fr]">
+                  <span class="truncate font-mono text-[0.8125rem] text-faint" title={item.id}>
+                    {item.id.startsWith('rule:') ? 'rule' : item.id}
+                  </span>
+                  <p class="min-w-0 text-[0.9375rem] leading-relaxed [overflow-wrap:anywhere] text-ink-2">
+                    <span class="mr-2 text-[0.8125rem] font-medium text-muted">
+                      {KIND[item.kind] ??
+                        `${item.kind.charAt(0).toUpperCase()}${item.kind.slice(1).replaceAll('_', ' ')}`}
+                    </span>
+                    <Prose text={item.summary} />
+                    {item.isFlagged && <span class="text-muted"> (the code above)</span>}
+                  </p>
+                </div>
+                {item.snippet !== null && item.snippet.code !== '' && !item.isFlagged && (
+                  <details class="mt-2 ml-[5.5rem] sm:ml-[7rem]">
+                    <summary class="inline-flex items-center gap-1 rounded-md text-sm font-medium text-safe hover:underline">
+                      <ChevronRight size={15} class="disclosure" aria-hidden="true" />
+                      Show the code
+                    </summary>
+                    <div class="mt-3">
+                      <CodeBlock snippet={item.snippet} />
+                    </div>
+                  </details>
+                )}
+              </li>
+            ))}
+          </ul>
+        )
+      }
+      <p class="mt-5 text-[0.9375rem] text-muted">
+        {
+          c.citedPrecedents.length === 0 ? (
+            'No precedent was cited.'
+          ) : (
+            <>
+              Precedents cited:{' '}
+              {c.citedPrecedents.map((p, i) => (
+                <>
+                  {i > 0 && ', '}
+                  <a class="link-quiet font-medium" href={`${precedentsHref}#${p}`}>
+                    {p}
+                  </a>
+                </>
+              ))}
+            </>
+          )
+        }
+      </p>
+    </section>
+
+    <div class="mt-20 max-w-[60rem]">
+      <Hearing beats={beats} log={log} span={span} />
+    </div>
+  </article>
+</Base>

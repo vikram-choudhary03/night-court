@@ -1,0 +1,100 @@
+---
+/**
+ * What went wrong last night, written like a postmortem: plain title, first person, no hedging.
+ * One ruled ledger row per trouble, worst for the reader first: the figure with what it is out of,
+ * a dry one-liner, then what we did wrong. The evidence (a real line from the run), why it matters
+ * to you and what the court did stay folded. Level is a small dot and a word: red lands on your
+ * desk, amber cost time, yellow was absorbed. Never green: nothing here went well.
+ */
+import { ChevronRight } from '@lucide/astro';
+import type { SiteRun } from '../../lib/run';
+import { LEVEL_WORDS, confessionLede, confessionOf, type Level } from '../../lib/drama';
+
+interface Props {
+  run: SiteRun;
+}
+
+const { run } = Astro.props;
+const rows = confessionOf(run.view);
+
+const DOT: Record<Level, string> = {
+  red: 'bg-margin',
+  amber: 'bg-level-amber',
+  yellow: 'bg-level-yellow ring-1 ring-inset ring-checking/40',
+};
+---
+
+<section id="what-went-wrong" class="page scroll-mt-20 py-14" aria-labelledby="wrong-title">
+  <header class="max-w-[62ch]">
+    <h2 id="wrong-title" class="section-title">What went wrong last night</h2>
+    <p class="mt-2 text-[1.0625rem] leading-relaxed text-ink-2">{confessionLede(rows.length)}</p>
+  </header>
+
+  {
+    rows.length > 0 && (
+      <div class="leaf mt-7 overflow-hidden">
+        <ol>
+          {rows.map((r) => (
+            <li class="ledger-row grid gap-y-3 px-5 py-6 sm:grid-cols-[10.5rem_minmax(0,1fr)] sm:gap-x-6 sm:px-8">
+              <div class="flex min-w-0 items-baseline gap-x-3 sm:block">
+                <p class="wide num whitespace-nowrap text-[2.25rem] font-[680] leading-none tracking-[-0.02em] text-ink sm:text-[2.75rem]">
+                  {r.big}
+                </p>
+                <p class="num text-[0.8125rem] leading-snug text-pencil sm:mt-2">{r.of}</p>
+              </div>
+
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                  <p class="wide text-[1.1875rem] font-semibold leading-snug tracking-[-0.01em] text-ink sm:text-[1.3125rem]">
+                    {r.line}
+                  </p>
+                  <p class="flex items-center gap-1.5 text-[0.8125rem] text-pencil">
+                    <span class:list={['size-2 flex-none rounded-full', DOT[r.level]]} aria-hidden="true" />
+                    <span class="condensed font-semibold">{LEVEL_WORDS[r.level]}</span>
+                  </p>
+                </div>
+                <p class="mt-1.5 max-w-[64ch] text-[1rem] leading-relaxed text-ink-2">{r.admit}</p>
+
+                <details class="mt-3 max-w-[66ch]">
+                  <summary class="press inline-flex min-h-[2.25rem] items-center gap-1 rounded-[4px] text-[0.9375rem] font-medium text-ink-2 hover:text-ink">
+                    <ChevronRight size={16} class="disclosure text-pencil" aria-hidden="true" />
+                    The evidence, and what we did
+                  </summary>
+                  <div class="mt-3 space-y-4 border-l border-rule pl-4">
+                    {r.example !== null && (
+                      <figure>
+                        <blockquote class="font-mono text-[0.875rem] leading-relaxed text-ink [overflow-wrap:anywhere]">
+                          {r.example.quote}
+                        </blockquote>
+                        <figcaption class="mt-1 text-[0.8125rem] text-pencil">
+                          From {r.example.source}
+                        </figcaption>
+                      </figure>
+                    )}
+                    <dl class="space-y-3 text-[0.9375rem] leading-relaxed">
+                      <div>
+                        <dt class="font-semibold text-ink">Why it matters to you</dt>
+                        <dd class="text-ink-2">{r.matters}</dd>
+                      </div>
+                      <div>
+                        <dt class="font-semibold text-ink">What actually happened</dt>
+                        <dd class="text-ink-2">{r.title}</dd>
+                      </div>
+                      <div>
+                        <dt class="font-semibold text-ink">What the court did</dt>
+                        <dd class="text-ink-2">{r.handled}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </details>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p class="border-t border-rule px-5 py-4 text-[0.875rem] text-pencil sm:px-8">
+          Every figure here is counted from the night’s own event log, not estimated.
+        </p>
+      </div>
+    )
+  }
+</section>

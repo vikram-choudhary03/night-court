@@ -1,0 +1,212 @@
+---
+/**
+ * The night as a hypnogram: the court's state over real time in stepped rows (Hearing, Keeping
+ * watch, Offline), then two event strips on the same axis: refused model calls, and one tick per
+ * ruling coloured by verdict (your-call ticks taller). The power cut is a hatched band across every
+ * row, annotated directly. Inline SVG with attributes only (no style=""), so the strict CSP holds.
+ */
+import { istTime, plural } from '../../../../src/reporter/docket-page.js';
+import { duration } from '../../../../src/reporter/layout.js';
+import { hm } from '../../../../src/reporter/night.js';
+import type { SiteRun } from '../../lib/run';
+
+interface Props {
+  run: SiteRun;
+}
+const { run } = Astro.props;
+const { view, report } = run;
+const h = report.headline;
+const s = view.stats;
+const night = view.night;
+
+const W = 1000;
+const X0 = 128;
+const X1 = 986;
+const t0 = Date.parse(s.startedAt);
+const t1 = Math.max(Date.parse(s.endedAt), t0 + 60_000);
+const tx = (t: number) => X0 + ((t - t0) / (t1 - t0)) * (X1 - X0);
+const x = (iso: string) => tx(Date.parse(iso));
+const clock = (iso: string) => istTime(iso).replace(' IST', '');
+
+const ROW = { hearing: 46, watch: 86, offline: 126 } as const;
+const OUT_Y = 172;
+const RUL_Y = 214;
+const AXIS_Y = 246;
+const LANE_H = 12;
+
+const VERDICT = new Set(['safe', 'unsure', 'exploitable', 'fixed']);
+const watches = night.marks.filter((m) => m.kind === 'watch');
+const firstWatch = watches[0] === undefined ? t1 : Date.parse(watches[0].at);
+const rulings = night.marks.filter((m) => VERDICT.has(m.kind));
+const docket = rulings.filter((m) => Date.parse(m.at) <= firstWatch);
+const hearingEnd = docket.length > 0 ? Date.parse(docket[docket.length - 1]!.at) : t0;
+const caught = watches.filter((m) => /\b[1-9]\d* new/.test(m.label));
+
+// The court's state, as consecutive segments.
+const gaps = night.gaps.map((g) => ({ from: Date.parse(g.from), to: Date.parse(g.to), seconds: g.seconds, iso: g }));
+type State = keyof typeof ROW;
+const segs: { state: State; from: number; to: number }[] = [{ state: 'hearing', from: t0, to: hearingEnd }];
+let cursor = hearingEnd;
+for (const g of gaps) {
+  if (g.from > cursor) segs.push({ state: 'watch', from: cursor, to: g.from });
+  segs.push({ state: 'offline', from: g.from, to: g.to });
+  cursor = g.to;
+}
+if (t1 > cursor) segs.push({ state: 'watch', from: cursor, to: t1 });
+const steps = segs.filter((sg) => sg.to > sg.from);
+
+const COLOR: Record<string, string> = { safe: '#7fb5a6', unsure: '#b08a12', exploitable: '#b3242d', fixed: '#4a2ea3' };
+const TICK: Record<string, number> = { safe: 9, unsure: 20, exploitable: 24, fixed: 16 };
+const outages = night.marks.filter((m) => m.kind === 'outage');
+
+const HOUR = 3_600_000;
+const IST = 5.5 * HOUR;
+const hours: { x: number; label: string }[] = [];
+for (let t = Math.ceil((t0 + IST) / HOUR) * HOUR - IST; t <= t1; t += HOUR) {
+  hours.push({ x: tx(t), label: clock(new Date(t).toISOString()) });
+}
+
+const down = h.downSeconds || night.downSeconds;
+const tokens = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(
+  h.inputTokens + h.outputTokens,
+);
+const facts = [
+  `${duration(Math.max(0, h.durationSeconds - down))} awake`,
+  s.watchChecks > 0 && plural(s.watchChecks, 'keep-watch check'),
+  night.caughtOnWatch > 0 && `${plural(night.caughtOnWatch, 'new finding')} caught after dark`,
+  h.costUsd === null ? `${tokens} AI tokens on free tiers` : `$${h.costUsd.toFixed(2)} for ${tokens} tokens`,
+  `${h.agentsMarkedSafe} closed by an agent`,
+].filter((f): f is string => typeof f === 'string');
+const label = `Court state from ${clock(s.startedAt)} to ${istTime(s.endedAt)}: hearing until ${clock(new Date(hearingEnd).toISOString())} (${plural(docket.length, 'ruling')}), then keeping watch${gaps.length > 0 ? `, offline ${hm(down)}` : ''}.`;
+---
+
+<section class="page py-14" aria-labelledby="night-title">
+  <h2 id="night-title" class="section-title">The night, hour by hour</h2>
+  <p class="mt-1.5 max-w-[62ch] text-[15px] text-pencil">
+    {plural(docket.length, 'ruling')} in the first {hm((hearingEnd - t0) / 1000)}, then the court kept watch on SonarQube for new findings.
+  </p>
+
+  <div class="leaf mt-5 p-4 sm:p-6">
+    <div class="scroll-x">
+      <svg viewBox={`0 0 ${W} 262`} class="block h-auto w-full min-w-[46rem]" role="img" aria-label={label} font-family="Anek Latin Variable, sans-serif">
+        <defs>
+          <pattern id="hyp-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#8a929d" stroke-width="1.6" stroke-opacity="0.55"></line>
+          </pattern>
+        </defs>
+
+        <!-- Row guides and direct labels. -->
+        {
+          (Object.entries(ROW) as [State, number][]).map(([state, y]) => (
+            <g>
+              <line x1={X0} x2={X1} y1={y} y2={y} stroke="#e3e8ee" stroke-width="1"></line>
+              <text x="0" y={y + 4.5} font-size="14" font-weight="600" fill="#3a4252">
+                {state === 'hearing' ? 'Hearing' : state === 'watch' ? 'Keeping watch' : 'Offline'}
+              </text>
+            </g>
+          ))
+        }
+        <text x="0" y={OUT_Y + 4.5} font-size="14" font-weight="600" fill="#3a4252">Model trouble</text>
+        <text x="0" y={RUL_Y - 1} font-size="14" font-weight="600" fill="#3a4252">Rulings</text>
+
+        <!-- The power cut, across every row. -->
+        {
+          gaps.map((g) => (
+            <rect x={tx(g.from)} y="22" width={Math.max(2, tx(g.to) - tx(g.from))} height={RUL_Y - 14} fill="url(#hyp-hatch)"></rect>
+          ))
+        }
+
+        <!-- The stepped state line. -->
+        {
+          steps.map((sg, i) => {
+            const next = steps[i + 1];
+            const y = ROW[sg.state];
+            return (
+              <g>
+                {sg.state === 'offline' ? (
+                  <rect x={tx(sg.from)} y={y - LANE_H / 2} width={Math.max(2, tx(sg.to) - tx(sg.from))} height={LANE_H} rx="2" fill="#ffffff" stroke="#3a4252" stroke-width="1.5" stroke-dasharray="4 3"></rect>
+                ) : (
+                  <rect x={tx(sg.from)} y={y - LANE_H / 2} width={Math.max(3, tx(sg.to) - tx(sg.from))} height={LANE_H} rx="2" fill="#1a2130"></rect>
+                )}
+                {next && <line x1={tx(sg.to)} x2={tx(sg.to)} y1={y} y2={ROW[next.state]} stroke="#1a2130" stroke-width="1.5"></line>}
+              </g>
+            );
+          })
+        }
+        {
+          watches.map((m) => (
+            <line x1={x(m.at)} x2={x(m.at)} y1={ROW.watch - 3} y2={ROW.watch + 3} stroke="#d3dae4" stroke-width="1.5">
+              <title>{m.label}</title>
+            </line>
+          ))
+        }
+
+        <!-- Model trouble. -->
+        {
+          outages.map((m) => (
+            <line x1={x(m.at)} x2={x(m.at)} y1={OUT_Y - 6} y2={OUT_Y + 6} stroke="#b4561c" stroke-width="1.6">
+              <title>{m.label}</title>
+            </line>
+          ))
+        }
+        {
+          outages.length > 0 && (
+            <text x={x(outages[outages.length - 1]!.at) + 10} y={OUT_Y + 4.5} font-size="13" fill="#9a4818">
+              {plural(outages.length, 'call')} refused · switched models, kept going
+            </text>
+          )
+        }
+
+        <!-- One tick per ruling. -->
+        <line x1={X0} x2={X1} y1={RUL_Y} y2={RUL_Y} stroke="#d3dae4" stroke-width="1"></line>
+        {
+          rulings.map((m) => (
+            <line x1={x(m.at)} x2={x(m.at)} y1={RUL_Y} y2={RUL_Y - (TICK[m.kind] ?? 10)} stroke={COLOR[m.kind]} stroke-width="2">
+              <title>{m.label}</title>
+            </line>
+          ))
+        }
+        {
+          caught.map((m) => (
+            <g>
+              <circle cx={x(m.at)} cy={ROW.watch} r="5" fill="#b08a12" stroke="#ffffff" stroke-width="2"></circle>
+              <text x={x(m.at) + 9} y={ROW.watch + 22} font-size="13" font-weight="600" fill="#8a6a00">
+                {clock(m.at)} · new finding caught, heard
+              </text>
+            </g>
+          ))
+        }
+
+        <!-- Direct annotation on the power cut, with a leader line. -->
+        {
+          gaps.map((g) => {
+            const cx = tx(g.from) + (tx(g.to) - tx(g.from)) / 2;
+            const anchorRight = tx(g.to) + 270 > W;
+            const lx = anchorRight ? tx(g.from) - 12 : tx(g.to) + 12;
+            return (
+              <g>
+                <line x1={cx} x2={lx} y1={ROW.offline} y2={ROW.offline + 22} stroke="#3a4252" stroke-width="1"></line>
+                <text x={lx + (anchorRight ? -4 : 4)} y={ROW.offline + 22} text-anchor={anchorRight ? 'end' : 'start'} font-size="13.5" font-weight="650" fill="#1a2130">
+                  Lights out {clock(g.iso.from)}–{clock(g.iso.to)}
+                </text>
+                <text x={lx + (anchorRight ? -4 : 4)} y={ROW.offline + 38} text-anchor={anchorRight ? 'end' : 'start'} font-size="12.5" fill="#5c6573">
+                  Resumed where it stopped; nothing redone.
+                </text>
+              </g>
+            );
+          })
+        }
+
+        {
+          hours.map((hr) => (
+            <text x={hr.x} y={AXIS_Y + 10} text-anchor="middle" font-size="13" fill="#5c6573">{hr.label}</text>
+          ))
+        }
+      </svg>
+    </div>
+  </div>
+
+  <p class="num mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-pencil">
+    {facts.map((f) => <span>{f}</span>)}
+  </p>
+</section>

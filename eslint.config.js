@@ -4,7 +4,10 @@ import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['dist/', 'coverage/', 'node_modules/', '.omega/', 'runs/', 'site/'] },
+  {
+    // web/ is the Astro site: its own package, checked by its own build.
+    ignores: ['dist/', 'coverage/', 'node_modules/', '.omega/', 'runs/', 'site/', 'web/'],
+  },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {

@@ -1,0 +1,3 @@
+{
+  "src/streamlink/utils/remote_auth.py": "Planted on purpose: a deliberately vulnerable helper we committed to the fork (94cef01a) to test the fix path. Not original Streamlink code."
+}

@@ -1,0 +1,457 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/anek-latin/standard.css';
+@import '@fontsource-variable/geist-mono';
+
+/*
+ * Night Court: a court docket ledger with verdict stamps. Light only. Ledger paper, raised white
+ * sheets, blue-black ink, violet stamp ink for the one action and for attestation, ledger-margin red
+ * only for exploitable. Anek Latin carries everything: wide for headlines, condensed for stamps and
+ * labels, tabular figures for numbers. Geist Mono only for paths, rule ids and code.
+ */
+@theme {
+  --font-sans: 'Anek Latin Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Anek Latin Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
+
+  /* Ledger (Parakh values). */
+  --color-paper: #f3f5f2;
+  --color-leaf: #ffffff;
+  --color-well: #e9ede8;
+  --color-ink: #1a2130;
+  --color-ink-2: #3a4252;
+  --color-pencil: #5c6573;
+  --color-faint: #8a929d;
+  --color-rule: #d3dae4;
+  --color-rule-soft: #e3e8ee;
+  --color-stamp: #4a2ea3;
+  --color-stamp-wash: #efebfa;
+  --color-margin: #b3242d;
+  --color-margin-wash: #fbecec;
+  --color-up: #00806a;
+  --color-up-text: #006b59;
+  --color-up-wash: #e3f2ee;
+  --color-down: #b4561c;
+  --color-down-wash: #f8ece3;
+  --color-checking: #8a6a00;
+  --color-checking-wash: #fbf4dd;
+
+  /* Names the other components use, aliased onto the ledger. */
+  --color-night: #1a2130;
+  --color-dusk: #3a4252;
+  --color-dawn: #efebfa;
+  --color-gold: #4a2ea3;
+  --color-muted: #5c6573;
+  --color-wash: #e9ede8;
+  --color-sky: #e9ede8;
+
+  /* Verdicts: SAFE green, YOUR CALL amber, EXPLOITABLE margin red, FIXED stamp violet. */
+  --color-safe: #006b59;
+  --color-safe-wash: #e3f2ee;
+  --color-needs: #8a6a00;
+  --color-needs-mark: #b08a12;
+  --color-needs-wash: #fbf4dd;
+  --color-exploit: #b3242d;
+  --color-exploit-wash: #fbecec;
+  --color-fixed: #4a2ea3;
+  --color-fixed-wash: #efebfa;
+
+  --color-level-red: #b3242d;
+  --color-level-amber: #b08a12;
+  --color-level-yellow: #e6c95a;
+
+  /* 1.25 scale from 15px, display steps above it. */
+  --text-cap: 12px;
+  --text-cap--line-height: 16px;
+  --text-body: 15px;
+  --text-body--line-height: 23px;
+  --text-h4: 19px;
+  --text-h4--line-height: 25px;
+  --text-h3: 23px;
+  --text-h3--line-height: 29px;
+  --text-h2: 29px;
+  --text-h2--line-height: 34px;
+  --text-h1: 36px;
+  --text-h1--line-height: 40px;
+  --text-display: clamp(2.25rem, 1.4rem + 3.4vw, 4rem);
+  --text-display--line-height: 1.02;
+  --text-display--letter-spacing: -0.02em;
+  --text-figure: clamp(2.75rem, 2rem + 3vw, 4.5rem);
+  --text-figure--line-height: 1;
+  --text-figure--letter-spacing: -0.02em;
+  --text-title: clamp(1.5rem, 1.25rem + 1vw, 1.8125rem);
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.015em;
+
+  --radius-chip: 999px;
+  --radius-panel: 10px;
+  --radius-control: 6px;
+  --radius-stamp: 2px;
+
+  --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+
+  --shadow-float:
+    0 0 0 1px rgb(26 33 48 / 0.06), 0 2px 4px -1px rgb(26 33 48 / 0.06),
+    0 8px 24px -6px rgb(26 33 48 / 0.12);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    line-height: 1.55;
+    font-variation-settings: 'wdth' 100;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--color-paper);
+    font-size: 16px;
+    line-height: 25px;
+  }
+
+  ::selection {
+    background: var(--color-stamp-wash);
+    color: var(--color-ink);
+  }
+
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-stamp);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+    font-feature-settings: normal;
+  }
+
+  summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .page {
+    width: 100%;
+    max-width: 72rem;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 4vw, 3rem);
+  }
+
+  /* Anek's width axis: wide for headlines, condensed for labels and stamps. */
+  .wide {
+    font-variation-settings: 'wdth' 118;
+  }
+  .condensed {
+    font-variation-settings: 'wdth' 86;
+  }
+  .num,
+  .figures {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .display {
+    font-family: var(--font-display);
+    font-variation-settings: 'wdth' 118;
+    font-weight: 680;
+    font-size: var(--text-display);
+    line-height: var(--text-display--line-height);
+    letter-spacing: var(--text-display--letter-spacing);
+  }
+
+  .section-title {
+    font-variation-settings: 'wdth' 118;
+    font-size: var(--text-title);
+    line-height: var(--text-title--line-height);
+    letter-spacing: var(--text-title--letter-spacing);
+    font-weight: 650;
+    color: var(--color-ink);
+  }
+  .section-count {
+    color: var(--color-faint);
+    font-weight: 500;
+    margin-left: 0.35em;
+  }
+
+  /* A raised white sheet on the ledger page. */
+  .leaf {
+    background: var(--color-leaf);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-float);
+  }
+
+  /* Ruled ledger rows. */
+  .ledger-row + .ledger-row {
+    border-top: 1px solid var(--color-rule);
+  }
+
+  .press {
+    transition:
+      transform 120ms var(--ease-out-expo),
+      background-color 150ms var(--ease-out-expo),
+      color 150ms var(--ease-out-expo),
+      border-color 150ms var(--ease-out-expo);
+  }
+  .press:active {
+    transform: scale(0.97);
+  }
+
+  /* The one primary action: violet stamp ink. */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 2.875rem;
+    padding: 0 1.15rem;
+    border-radius: var(--radius-control);
+    background: var(--color-stamp);
+    color: #fff;
+    font-weight: 620;
+    font-size: 1rem;
+    text-decoration: none;
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.14) inset,
+      0 2px 4px -1px rgb(74 46 163 / 0.25),
+      0 8px 18px -8px rgb(74 46 163 / 0.45);
+    transition:
+      transform 120ms var(--ease-out-expo),
+      background-color 150ms ease;
+  }
+  .btn-primary:hover {
+    background: #3d2589;
+  }
+  .btn-primary:active {
+    transform: scale(0.97);
+  }
+
+  .btn-quiet {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.875rem;
+    padding: 0 1rem;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--color-rule);
+    background: var(--color-leaf);
+    color: var(--color-ink);
+    font-weight: 560;
+    text-decoration: none;
+    transition:
+      transform 120ms var(--ease-out-expo),
+      border-color 150ms ease;
+  }
+  .btn-quiet:hover {
+    border-color: var(--color-faint);
+  }
+  .btn-quiet:active {
+    transform: scale(0.97);
+  }
+
+  .link-quiet {
+    color: var(--color-ink-2);
+    text-decoration: underline;
+    text-decoration-color: var(--color-rule);
+    transition: text-decoration-color 160ms ease;
+  }
+  .link-quiet:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* Rubber stamp: the signature. Icon + word, never colour alone. */
+  .stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px 2px;
+    border: 1.5px solid currentColor;
+    border-radius: var(--radius-stamp);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 650;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-variation-settings: 'wdth' 88;
+    white-space: nowrap;
+    mix-blend-mode: multiply;
+  }
+  .stamp-lg {
+    gap: 8px;
+    padding: 6px 12px 4px;
+    border-width: 2px;
+    font-size: 15px;
+    line-height: 20px;
+    letter-spacing: 0.07em;
+  }
+  .stamp-tilt {
+    transform: rotate(-2.5deg);
+  }
+  .stamp-land {
+    animation: stamp-press 160ms var(--ease-out-expo) both;
+  }
+  @keyframes stamp-press {
+    0% {
+      opacity: 0;
+      transform: rotate(-2.5deg) scale(1.08);
+    }
+    60% {
+      opacity: 1;
+      transform: rotate(-2.5deg) scale(0.98);
+    }
+    100% {
+      opacity: 1;
+      transform: rotate(-2.5deg) scale(1);
+    }
+  }
+  .land-1 {
+    animation-delay: 120ms;
+  }
+  .land-2 {
+    animation-delay: 240ms;
+  }
+  .land-3 {
+    animation-delay: 360ms;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    border-radius: 3px;
+    padding: 0.15rem 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    font-variation-settings: 'wdth' 88;
+  }
+  .chip-needs {
+    background: var(--color-checking-wash);
+    color: var(--color-checking);
+  }
+  .chip-safe {
+    background: var(--color-up-wash);
+    color: var(--color-up-text);
+  }
+  .chip-fixed {
+    background: var(--color-stamp-wash);
+    color: var(--color-stamp);
+  }
+  .chip-exploit {
+    background: var(--color-margin-wash);
+    color: var(--color-margin);
+  }
+
+  .shape {
+    display: inline-block;
+    flex: none;
+  }
+  .shape-safe {
+    border-radius: 999px;
+    background: var(--color-up);
+  }
+  .shape-needs {
+    background: var(--color-needs-mark);
+    transform: rotate(45deg) scale(0.82);
+    border-radius: 1px;
+  }
+  .shape-exploit {
+    background: var(--color-margin);
+    clip-path: polygon(50% 4%, 100% 96%, 0 96%);
+  }
+  .shape-fixed {
+    border-radius: 999px;
+    border: 2px solid var(--color-stamp);
+  }
+
+  .disclosure {
+    transition: transform 220ms var(--ease-out-expo);
+  }
+  details[open] > summary .disclosure {
+    transform: rotate(90deg);
+  }
+
+  .settle {
+    animation: settle 420ms var(--ease-out-expo) both;
+  }
+  .settle-2 {
+    animation-delay: 60ms;
+  }
+  .settle-3 {
+    animation-delay: 120ms;
+  }
+  @keyframes settle {
+    from {
+      opacity: 0.001;
+      transform: translateY(4px);
+    }
+  }
+
+  .scroll-x {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-rule) transparent;
+  }
+
+  /* The offline break in the night bar: hatched, like a gap in a ledger line. */
+  .hatch {
+    background-color: var(--color-well);
+    background-image: repeating-linear-gradient(
+      135deg,
+      rgb(92 101 115 / 0.28) 0 1.5px,
+      transparent 1.5px 7px
+    );
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stamp-land {
+      animation: none;
+    }
+    .press:active,
+    .btn-primary:active,
+    .btn-quiet:active {
+      transform: none;
+    }
+  }
+}

@@ -1,0 +1,63 @@
+---
+/**
+ * The court as a transit-style line diagram (45° and 90° only). The main line forks at the Judge:
+ * exploitable rises to Tirion and the SonarQube gate; safe or unsure drops to you.
+ */
+const INK = '#121820';
+const RED = '#c0352a';
+const AMBER = '#d98200';
+
+const main = [
+  { x: 40, label: 'Fetch' },
+  { x: 170, label: 'Investigate' },
+  { x: 480, label: 'Judge' },
+];
+const upper = [
+  { x: 680, label: 'Tirion fix' },
+  { x: 805, label: 'SonarQube gate' },
+  { x: 930, label: 'Merge' },
+];
+---
+
+<svg
+  viewBox="0 0 980 175"
+  width="100%"
+  role="img"
+  aria-label="How the court works: Fetch, Investigate, then Prosecute and Defend argue, the Judge rules. Exploitable goes to a Tirion fix, the SonarQube gate, then merge. Safe or unsure goes to you."
+  font-family="inherit"
+  class="min-w-[44rem]"
+>
+  <path d="M40 87H540" fill="none" stroke={INK} stroke-width="5" stroke-linecap="round" />
+  <path d="M540 87L585 42H930" fill="none" stroke={RED} stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M540 87L585 132H930" fill="none" stroke={AMBER} stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+
+  {
+    main.map((s) => (
+      <g>
+        <circle cx={s.x} cy="87" r="7" fill="#fff" stroke={INK} stroke-width="3" />
+        <text x={s.x} y="117" text-anchor="middle" font-size="14" font-weight="560" fill={INK}>{s.label}</text>
+      </g>
+    ))
+  }
+  <g>
+    <rect x="262" y="77" width="136" height="20" rx="10" fill="#fff" stroke={INK} stroke-width="3" />
+    <text x="330" y="117" text-anchor="middle" font-size="14" font-weight="560" fill={INK}>Prosecute ⇄ Defend</text>
+  </g>
+
+  <text x="602" y="66" font-size="12.5" fill={RED} font-weight="600">exploitable</text>
+  <text x="602" y="120" font-size="12.5" fill="#8a4a00" font-weight="600">safe or unsure</text>
+
+  {
+    upper.map((s) => (
+      <g>
+        <circle cx={s.x} cy="42" r="7" fill="#fff" stroke={RED} stroke-width="3" />
+        <text x={s.x} y="22" text-anchor="middle" font-size="14" font-weight="560" fill={INK}>{s.label}</text>
+      </g>
+    ))
+  }
+  <g>
+    <circle cx="930" cy="132" r="11" fill={INK} />
+    <circle cx="930" cy="132" r="4" fill="#fff" />
+    <text x="930" y="164" text-anchor="middle" font-size="14" font-weight="650" fill={INK}>You</text>
+  </g>
+</svg>

@@ -1,0 +1,74 @@
+---
+/**
+ * How the court got there: a handful of plain beats, then the complete raw log folded away for
+ * whoever wants to audit it.
+ */
+import { ChevronRight } from '@lucide/astro';
+import type { Beat, LogLine } from './story';
+import { hhmm, hhmmss } from './story';
+
+interface Props {
+  beats: Beat[];
+  log: LogLine[];
+  span: string | null;
+}
+
+const { beats, log, span } = Astro.props;
+---
+
+<section aria-labelledby="hearing-title">
+  <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+    <h2 id="hearing-title" class="text-xl font-semibold tracking-[-0.015em]">How the court got there</h2>
+    {span !== null && <p class="text-sm text-muted">{span}</p>}
+  </div>
+  {
+    beats.length === 0 ? (
+      <p class="mt-4 text-muted">The log holds nothing about this case beyond its opening.</p>
+    ) : (
+      <ol class="mt-5 max-w-[46rem]">
+        {beats.map((b, i) => (
+          <li class="relative grid grid-cols-[3.25rem_1fr] gap-x-4 pb-4 last:pb-0">
+            <time datetime={b.at} class="pt-px text-sm text-faint">
+              {hhmm(b.at)}
+            </time>
+            <div
+              class:list={[
+                'relative pl-5 before:absolute before:top-[0.55rem] before:left-0 before:size-[7px] before:rounded-full before:bg-ink-2',
+                i < beats.length - 1 &&
+                  'after:absolute after:top-[1.15rem] after:-bottom-4 after:left-[3px] after:w-px after:bg-rule',
+              ]}
+            >
+              <p class="text-[0.9375rem] leading-relaxed text-ink-2">
+                <span class="mr-1.5 font-semibold text-ink">{b.who}</span>
+                {b.text}
+                {b.note !== null && <span class="text-muted"> ({b.note})</span>}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    )
+  }
+
+  {
+    log.length > 0 && (
+      <details class="mt-10 border-t border-rule pt-4">
+        <summary class="inline-flex items-center gap-1 rounded-md text-sm font-medium text-muted hover:text-ink">
+          <ChevronRight size={15} class="disclosure" aria-hidden="true" />
+          Full log ({log.length} {log.length === 1 ? 'event' : 'events'})
+        </summary>
+        <ol class="scroll-x mt-3 space-y-1 font-mono text-[0.75rem] leading-5 text-muted">
+          {log.map((l) => (
+            <li class="grid min-w-[42rem] grid-cols-[4.5rem_6rem_8rem_1fr] gap-x-3 whitespace-nowrap">
+              <time datetime={l.at}>{hhmmss(l.at)}</time>
+              <span class="text-ink-2">{l.agent}</span>
+              <span>{l.type}</span>
+              <span class="whitespace-normal">{l.summary}</span>
+            </li>
+          ))}
+        </ol>
+        <p class="mt-3 text-[0.75rem] text-faint">Times are IST. Cost lines are left out.</p>
+      </details>
+    )
+  }
+</section>
