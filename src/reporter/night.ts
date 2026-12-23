@@ -158,7 +158,7 @@ function fallbackTroubles(events: readonly CourtEvent[]): Trouble[] {
     target.set(from, (target.get(from) ?? 0) + 1);
     if (data.data.to !== undefined) rescuers.add(clean(data.data.to));
   }
-  const takers = [...rescuers].sort().join(', ');
+  const takers = [...rescuers].sort((a, b) => a.localeCompare(b)).join(', ');
   const handled =
     takers === ''
       ? 'The court moved to the next model of the chain and carried on.'
