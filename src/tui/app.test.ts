@@ -10,9 +10,11 @@ import {
   isQuitKey,
   renderScreen,
   startTerminalView,
+  viewKey,
+  type Viewing,
 } from './app.js';
 import { FIXTURE_EVENTS_PATH } from './source.js';
-import { buildSpec } from './spec.js';
+import { buildSpec, caseScrollLimits } from './spec.js';
 import { initialViewState, markAdjourned, reduceCourtEvent, type ViewState } from './state.js';
 
 const events: CourtEvent[] = readFileSync(FIXTURE_EVENTS_PATH, 'utf8')
@@ -190,5 +192,128 @@ describe('browseKey', () => {
     expect(browseKey({ text: 'l', name: 'l' }, view, 'a')).toEqual({ selected: undefined });
     expect(browseKey({ text: '', name: 'home' }, view, 'a')).toEqual({ selected: undefined });
     expect(browseKey({ text: 'x', name: 'x' }, view, 'a')).toBeUndefined();
+  });
+});
+
+/** A finished case whose arguments are far longer than the panel. */
+const longCase = (caseId: string) => ({
+  caseId,
+  rule: 'python:S4790',
+  status: 'needs_human' as const,
+  verdict: 'SAFE' as const,
+  appeals: 0,
+  severity: 'HIGH',
+  transcript: [],
+  reasoning: `${'reason '.repeat(60)}REASONEND`,
+  prosecution: `PROSSTART ${'attack '.repeat(60)}`,
+  defense: `${'defence '.repeat(60)}DEFENSEEND`,
+});
+const longView: ViewState = {
+  ...initialViewState,
+  docket: [longCase('a'), longCase('b')],
+  currentCaseId: 'a',
+};
+
+describe('scrolling the case panel', () => {
+  it('scrolls on PgDn and returns on PgUp in the running view', async () => {
+    const input = new FakeInput();
+    const written: string[] = [];
+    const output = {
+      isTTY: true,
+      columns: 80,
+      rows: 24,
+      write: (bytes: Uint8Array | string) =>
+        written.push(typeof bytes === 'string' ? bytes : Buffer.from(bytes).toString('utf8')),
+    };
+    const host = startTerminalView({ input, output });
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+    host.show(longView);
+    await settle();
+    for (const key of ['\u001b[6~', '\u001b[5~']) {
+      written.length = 0;
+      input.emit('data', Buffer.from(key));
+      await settle();
+      expect(written.join('')).not.toBe('');
+    }
+    host.stop();
+    await expect(host.done()).resolves.toBe(0);
+  });
+
+  const size = { columns: 120, rows: 35 };
+  const down = { text: '', name: 'pagedown' };
+  const up = { text: '', name: 'pageup' };
+  const top: Viewing = { selected: undefined, scroll: 0 };
+  const press = (key: { text: string; name: string }, from: Viewing): Viewing => {
+    const next = viewKey(key, longView, from, size);
+    if (!next) throw new Error('key was ignored');
+    return next;
+  };
+  const screen = (caseScroll: number) =>
+    renderScreen(longView, size.columns, size.rows, { caseScroll }).join('\n');
+
+  it('shows later lines and offers the keys in the title', () => {
+    expect(screen(0)).toContain('PgUp/PgDn scroll');
+    expect(screen(0)).not.toContain('DEFENSEEND');
+    expect(screen(1)).toContain('JUDGE');
+    let viewing = top;
+    const seen: string[] = [];
+    for (let i = 0; i < 20; i += 1) {
+      viewing = press(down, viewing);
+      seen.push(screen(viewing.scroll));
+    }
+    const all = seen.join('\n');
+    for (const word of ['REASONEND', 'PROSSTART', 'DEFENSEEND']) expect(all).toContain(word);
+  });
+
+  it('clamps the offset at the end', () => {
+    const { max } = caseScrollLimits(longView, size);
+    expect(screen(10_000)).toBe(screen(max));
+    expect(screen(max)).toContain('DEFENSEEND');
+    let viewing = top;
+    for (let i = 0; i < 20; i += 1) viewing = press(down, viewing);
+    expect(viewing.scroll).toBe(max);
+  });
+
+  it('pages down with space and back up to the fitted layout, never below 0', () => {
+    const { page } = caseScrollLimits(longView, size);
+    const first = press({ text: ' ', name: 'char' }, top);
+    expect(first.scroll).toBe(1);
+    const second = press(down, first);
+    expect(second.scroll).toBe(1 + page);
+    expect(press(up, second).scroll).toBe(1);
+    expect(press(up, first).scroll).toBe(0);
+    expect(press(up, top).scroll).toBe(0);
+  });
+
+  it('starts at the top again after browsing', () => {
+    const scrolled = press(down, top);
+    for (const name of ['up', 'down']) {
+      expect(press({ text: '', name }, scrolled).scroll).toBe(0);
+    }
+    expect(press({ text: 'f', name: 'char' }, scrolled)).toEqual(top);
+    expect(viewKey({ text: 'x', name: 'char' }, longView, scrolled, size)).toBeUndefined();
+  });
+
+  it('gives the text the panel on a short screen', () => {
+    const lines = renderScreen(longView, 80, 24, { caseScroll: 1 });
+    expect(lines.length).toBeLessThanOrEqual(24);
+    expect(lines.join('\n')).toContain('PgUp/PgDn scroll');
+    expect(lines.join('\n')).toContain('reason reason');
+  });
+
+  it('does not scroll or hint when there is no case', () => {
+    expect(caseScrollLimits(initialViewState, size)).toEqual({ max: 0, page: 1 });
+    expect(viewKey(down, initialViewState, top, size)).toEqual(top);
+  });
+
+  it('names the keys in the help line', () => {
+    for (const [columns, rows] of [
+      [80, 24],
+      [120, 35],
+    ] as const) {
+      expect(renderScreen(initialViewState, columns, rows).join('\n')).toContain(
+        'PgUp/PgDn scroll case',
+      );
+    }
   });
 });
