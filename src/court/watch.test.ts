@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Case, CourtEvent } from '../contracts/index.js';
 import { findRunDir } from '../log/index.js';
+import { ModelsExhaustedError } from '../models/index.js';
 import { buildRunView } from '../reporter/model.js';
 import { CaseStore } from '../store/index.js';
 import { bySeverity } from './docket.js';
@@ -145,6 +146,39 @@ describe('keep-watch', () => {
     });
     await expect(watch(world, clock())).resolves.toMatchObject({ failed: 1 });
     expect(attempts).toBe(1);
+  });
+
+  it('hears a case again once its models are back', async () => {
+    const world = await makeWorld();
+    const time = clock();
+    polls(world, [MOCK_DOCKET]);
+    const faked = world.tweak;
+    let attempts = 0;
+    world.tweak = (ports) => {
+      const next = faked(ports);
+      return {
+        ...next,
+        createAgents: (log, onMoreEvidence, availability) => {
+          const agents = next.createAgents(log, onMoreEvidence, availability);
+          return {
+            ...agents,
+            judge: (...args) => {
+              attempts += 1;
+              return attempts === 1
+                ? Promise.reject(new ModelsExhaustedError(START + 15 * 60_000, 'spent'))
+                : agents.judge(...args);
+            },
+          };
+        },
+      };
+    };
+    await expect(watch(world, time)).resolves.toMatchObject({ totalCases: 3, failed: 0 });
+    const events = await world.events();
+    const failed = events.find((e) => e.data?.['retryAt'] !== undefined);
+    expect(failed).toMatchObject({ data: { status: 'needs_human' } });
+    expect(events.filter((e) => e.type === 'ruling')).toHaveLength(3);
+    // Not before the models are back: the first poll is at 10 minutes, the second at 20.
+    expect(attempts).toBe(4);
   });
 
   it('still hears an issue whose case was only half stored when the court died', async () => {

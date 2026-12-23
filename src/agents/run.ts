@@ -8,13 +8,21 @@ import {
 import type { z } from 'zod';
 import type { AgentName, CaseStep } from '../contracts/index.js';
 import type { CourtEventInput } from '../log/index.js';
-import type { AgentRole, RoleModel } from '../models/index.js';
+import { setTimeout as delay } from 'node:timers/promises';
+import {
+  ModelAvailability,
+  withFallback,
+  type AgentRole,
+  type Fallback,
+  type RoleModel,
+} from '../models/index.js';
 import { repairPrompt } from './prompts.js';
 
 /** Receives every court event, including one `cost` event per model run. */
 export type LogFn = (event: CourtEventInput) => unknown;
 
-export type ModelFactory = (role: AgentRole) => RoleModel;
+/** Without `modelName`, the first model of the role's chain. */
+export type ModelFactory = (role: AgentRole, modelName?: string) => RoleModel;
 
 export interface AgentCall<T> {
   readonly role: AgentRole & AgentName;
@@ -30,6 +38,10 @@ export interface AgentCall<T> {
   readonly maxTurns?: number;
   /** Lets the agent hand off to this agent id instead of answering. */
   readonly handoffTo?: string;
+  /** Shared by a run, so a spent model is not asked again. */
+  readonly availability?: ModelAvailability | undefined;
+  /** Waits before a retry; injectable for tests. */
+  readonly sleep?: ((ms: number) => Promise<void>) | undefined;
 }
 
 export type AgentOutcome<T> =
@@ -62,8 +74,45 @@ function parseReply<T>(text: string, schema: z.ZodType<T>): AgentOutcome<T> {
   return { kind: 'invalid', problem: problem.slice(0, 1000) };
 }
 
-async function runOnce<T>(call: AgentCall<T>, prompt: string): Promise<AgentOutcome<T>> {
-  const model = call.createModel(call.role);
+function logFallback<T>(call: AgentCall<T>, { from, to, reason, until }: Fallback): unknown {
+  return call.log({
+    agent: call.role,
+    caseId: call.caseId,
+    step: call.step,
+    type: 'model.fallback',
+    summary: `${call.role}: ${from} refused (${reason}); ${to ? `trying ${to}` : 'no model left'}`,
+    data: {
+      role: call.role,
+      from,
+      to,
+      reason,
+      ...(until === undefined ? {} : { until: new Date(until).toISOString() }),
+    },
+  });
+}
+
+/** One prompt, on the first model of the role's chain that answers. */
+function runOnce<T>(call: AgentCall<T>, prompt: string): Promise<AgentOutcome<T>> {
+  const primary = call.createModel(call.role);
+  return withFallback({
+    chain: [primary.modelName, ...(primary.fallbacks ?? [])],
+    availability: call.availability ?? new ModelAvailability(),
+    sleep: call.sleep ?? ((ms) => delay(ms)),
+    onFallback: (fallback) => logFallback(call, fallback),
+    attempt: (name) =>
+      runModel(
+        call,
+        prompt,
+        name === primary.modelName ? primary : call.createModel(call.role, name),
+      ),
+  });
+}
+
+async function runModel<T>(
+  call: AgentCall<T>,
+  prompt: string,
+  model: RoleModel,
+): Promise<AgentOutcome<T>> {
   const options: DefineAgentOptions = {
     id: call.role,
     name: call.role,
@@ -89,6 +138,8 @@ async function runOnce<T>(call: AgentCall<T>, prompt: string): Promise<AgentOutc
   const app = createOmega({
     agents,
     providers: [model.provider],
+    // withFallback is the retry policy.
+    modelRetry: false,
     ...(call.maxTurns === undefined ? {} : { maxTurns: call.maxTurns }),
   });
   const output = await app.run(call.role, prompt, { maxHandoffs: 0 });

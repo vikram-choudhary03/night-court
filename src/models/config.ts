@@ -50,6 +50,13 @@ const EnvSchema = z.object({
   MODEL_JUDGE: optional,
   MODEL_CLERK: optional,
   MODEL_REPORTER: optional,
+  MODEL_FALLBACK: optional,
+  MODEL_INVESTIGATOR_FALLBACK: optional,
+  MODEL_PROSECUTOR_FALLBACK: optional,
+  MODEL_DEFENDER_FALLBACK: optional,
+  MODEL_JUDGE_FALLBACK: optional,
+  MODEL_CLERK_FALLBACK: optional,
+  MODEL_REPORTER_FALLBACK: optional,
 });
 
 export interface ModelConfig {
@@ -59,6 +66,29 @@ export interface ModelConfig {
   readonly fast: string;
   readonly strong: string;
   readonly overrides: Readonly<Partial<Record<AgentRole, string>>>;
+  /** Models tried in order when a role's own model refuses (same provider). */
+  readonly fallback?: readonly string[] | undefined;
+  /** Per role; replaces `fallback` for that role. */
+  readonly roleFallbacks?: Readonly<Partial<Record<AgentRole, readonly string[]>>> | undefined;
+}
+
+function list(value: string | undefined): string[] | undefined {
+  const items = value
+    ?.split(',')
+    .map((item) => item.trim())
+    .filter((item) => item !== '');
+  return items?.length ? items : undefined;
+}
+
+function fallbacksOf(
+  env: z.infer<typeof EnvSchema>,
+): Pick<ModelConfig, 'fallback' | 'roleFallbacks'> {
+  const roleFallbacks: Partial<Record<AgentRole, readonly string[]>> = {};
+  for (const role of AGENT_ROLES) {
+    const items = list(env[`${OVERRIDE_VARS[role]}_FALLBACK` as keyof typeof env]);
+    if (items !== undefined) roleFallbacks[role] = items;
+  }
+  return { fallback: list(env.MODEL_FALLBACK), roleFallbacks };
 }
 
 function missing(name: string, why: string): Error {
@@ -93,6 +123,7 @@ export function loadModelConfig(env: NodeJS.ProcessEnv = process.env): ModelConf
       fast: e.MODEL_FAST ?? DEFAULT_FAST,
       strong: e.MODEL_STRONG ?? DEFAULT_STRONG,
       overrides,
+      ...fallbacksOf(e),
     };
   }
   if (provider === 'openai-compatible') {
@@ -113,6 +144,7 @@ export function loadModelConfig(env: NodeJS.ProcessEnv = process.env): ModelConf
       fast: e.MODEL_FAST,
       strong: e.MODEL_STRONG,
       overrides,
+      ...fallbacksOf(e),
     };
   }
   return {
@@ -131,4 +163,10 @@ export function mockModelConfig(): ModelConfig {
 /** The model name for a role: its override, else FAST (investigator, clerk, reporter) or STRONG. */
 export function modelIdFor(role: AgentRole, config: ModelConfig): string {
   return config.overrides[role] ?? (FAST_ROLES.has(role) ? config.fast : config.strong);
+}
+
+/** The role's model followed by its fallbacks, without repeats. */
+export function modelChainFor(role: AgentRole, config: ModelConfig): string[] {
+  const fallbacks = config.roleFallbacks?.[role] ?? config.fallback ?? [];
+  return [...new Set([modelIdFor(role, config), ...fallbacks])];
 }

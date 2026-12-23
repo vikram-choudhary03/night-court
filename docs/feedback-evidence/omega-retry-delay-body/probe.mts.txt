@@ -1,0 +1,49 @@
+// Probe: what does app.run throw on 429 / 503 from a chat-completions endpoint, and how often does it call?
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { agent, createOmega, ChatCompletionsCompatibleProvider } from '@future-agi/omega-core';
+
+const body = JSON.stringify([
+  {
+    error: {
+      code: 429,
+      status: 'RESOURCE_EXHAUSTED',
+      message: 'Quota exceeded. Please retry in 1h59m26.9s.',
+      details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '7166s' }],
+    },
+  },
+]);
+
+for (const status of [429, 503]) {
+  let hits = 0;
+  const server = createServer((request, response) => {
+    hits += 1;
+    request.resume();
+    response.writeHead(status, { 'content-type': 'application/json' });
+    response.end(body);
+  });
+  await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
+  const { port } = server.address() as AddressInfo;
+  const provider = new ChatCompletionsCompatibleProvider({
+    id: 'p',
+    model: 'm',
+    baseUrl: `http://127.0.0.1:${port}/v1`,
+    token: () => 'not-a-real-key',
+  });
+  const app = createOmega({
+    modelRetry: false,
+    agents: [agent({ id: 'a', name: 'a', instructions: 'x', model: 'p', tools: [] })],
+    providers: [provider],
+  });
+  const started = Date.now();
+  try {
+    const out = await app.run('a', 'hi');
+    console.log(status, 'returned', JSON.stringify(out).slice(0, 200));
+  } catch (error) {
+    const e = error as Record<string, unknown> & Error;
+    console.log(status, 'threw', e.name, e['status'], e['retryAfterMs'], Object.keys(e));
+    console.log('  cause:', (e.cause as Error | undefined)?.name, e.message.slice(0, 90));
+  }
+  console.log('  requests', hits, 'ms', Date.now() - started);
+  server.close();
+}

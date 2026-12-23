@@ -5,6 +5,8 @@
 import { join } from 'node:path';
 import { CourtLogger, findRunDir, readEvents, writeMinutes } from '../log/index.js';
 import { setTimeout as delay } from 'node:timers/promises';
+import type { CourtEvent } from '../contracts/index.js';
+import { ModelAvailability, ModelsExhaustedError } from '../models/index.js';
 import { CaseStore, CheckpointStore, StepLedger } from '../store/index.js';
 import { pidFileAlive } from '../tui/liveness.js';
 import { COURT_PID_FILE } from '../tui/source.js';
@@ -89,48 +91,95 @@ async function pickRun(options: NightOptions, now: () => Date): Promise<[RunMani
   return [manifest, true];
 }
 
-/** Whether an earlier process of this run already gave up on the case. */
-function hasFailed(ctx: CourtContext, caseId: string): boolean {
-  return ctx.journal.history.some(
+/** A case the court gave up on, for now or for good. */
+interface Failure {
+  /** Set when only the models' quota stopped it: worth another hearing from then on. */
+  readonly retryAt?: number | undefined;
+  /** How often it failed in this run. */
+  readonly count: number;
+}
+
+/** How an earlier process of this run left the case, if it failed. */
+function failureIn(history: readonly CourtEvent[], caseId: string): Failure | undefined {
+  const failed = history.filter(
     (e) => e.type === 'step.completed' && e.caseId === caseId && e.data?.['error'] !== undefined,
+  );
+  const last = failed.at(-1);
+  if (last === undefined) return undefined;
+  const retryAt = Date.parse(String(last.data?.['retryAt']));
+  return { count: failed.length, ...(Number.isNaN(retryAt) ? {} : { retryAt }) };
+}
+
+function mayHear(ctx: CourtContext, failure: Failure | undefined): boolean {
+  return (
+    failure === undefined ||
+    (failure.retryAt !== undefined && failure.retryAt <= ctx.now().getTime())
   );
 }
 
+/** Spent quotas outlive a crash: the log says until when. */
+function restoreModels(models: ModelAvailability, history: readonly CourtEvent[]): void {
+  for (const event of history) {
+    if (event.type !== 'model.fallback') continue;
+    const until = Date.parse(String(event.data?.['until']));
+    if (!Number.isNaN(until)) models.exhaust(String(event.data?.['from']), until);
+  }
+}
+
 /** One case must not end the night: its failure is logged and the case is left for a human. */
-async function hear(ctx: CourtContext, caseId: string): Promise<boolean> {
-  if (hasFailed(ctx, caseId)) return false;
+async function hear(
+  ctx: CourtContext,
+  caseId: string,
+  previous: Failure | undefined,
+): Promise<Failure | undefined> {
+  const before = previous ?? failureIn(ctx.journal.history, caseId);
+  if (!mayHear(ctx, before)) return before;
   try {
     await runCase(ctx, caseId);
-    return true;
+    return undefined;
   } catch (error) {
     if (error instanceof CourtKilled) throw error;
     const reason = error instanceof Error ? error.message : String(error);
     const courtCase = await ctx.cases.loadCase(ctx.runId, caseId);
     const step = (await ctx.checkpoints.load(ctx.runId, caseId))?.nextStep ?? 'intake';
     if (courtCase !== undefined) await setStatus(ctx, courtCase, 'needs_human');
+    const retryAt = error instanceof ModelsExhaustedError ? error.retryAt : undefined;
+    const count = (before?.count ?? 0) + 1;
     await ctx.journal.log({
       agent: 'system',
       caseId,
       step,
       type: 'step.completed',
       summary: `case failed at ${step} and is queued for a human: ${reason}`,
-      data: { status: 'needs_human', error: reason },
+      data: {
+        status: 'needs_human',
+        error: reason,
+        // Keeps a second failure of the same step from being dropped as a repeat.
+        attempt: count,
+        ...(retryAt === undefined ? {} : { retryAt: new Date(retryAt).toISOString() }),
+      },
     });
-    return false;
+    return { count, ...(retryAt === undefined ? {} : { retryAt }) };
   }
 }
 
-async function hearAll(ctx: CourtContext, concurrency: number, failed: Set<string>): Promise<void> {
+async function hearAll(
+  ctx: CourtContext,
+  concurrency: number,
+  failed: Map<string, Failure>,
+): Promise<void> {
   const pending = (await ctx.checkpoints.listIncomplete(ctx.runId))
     .sort((a, b) => docketIndexOf(a) - docketIndexOf(b))
     .map((cp) => cp.caseId)
-    // A failed case stays unfinished; the watch must not run it again after every poll.
-    .filter((id) => !failed.has(id));
+    // A failed case stays unfinished; the watch runs it again only once its models are back.
+    .filter((id) => mayHear(ctx, failed.get(id)));
   let killed: CourtKilled | undefined;
   const worker = async (): Promise<void> => {
     for (let id = pending.shift(); id !== undefined && !killed; id = pending.shift()) {
       try {
-        if (!(await hear(ctx, id))) failed.add(id);
+        const failure = await hear(ctx, id, failed.get(id));
+        if (failure === undefined) failed.delete(id);
+        else failed.set(id, failure);
       } catch (error) {
         if (!(error instanceof CourtKilled)) throw error;
         killed = error;
@@ -194,6 +243,7 @@ export async function runNight(options: NightOptions): Promise<NightResult> {
       runId,
       ports,
       journal,
+      models: new ModelAvailability(() => now().getTime()),
       cases: new CaseStore(stores),
       checkpoints: new CheckpointStore(stores),
       ledger: new StepLedger(runId, stores),
@@ -204,7 +254,8 @@ export async function runNight(options: NightOptions): Promise<NightResult> {
     if (!journal.history.some((e) => e.type === 'run.started')) {
       await openDocket(ctx, storeRoot, manifest);
     }
-    const failures = new Set<string>();
+    restoreModels(ctx.models, journal.history);
+    const failures = new Map<string, Failure>();
     const hearOpen = () => hearAll(ctx, options.concurrency ?? 1, failures);
     await hearOpen();
     if (manifest.minHours !== undefined) {

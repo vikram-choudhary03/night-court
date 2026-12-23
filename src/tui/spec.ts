@@ -284,6 +284,13 @@ function caseTitle(state: ViewState, id: string | undefined): string {
   return entry ? ruleTitle(entry.rule) : 'a case';
 }
 
+function fallbackText(event: FeedItem['event']): string {
+  const role = AGENT_ROSTER.find((agent) => agent.name === event.agent);
+  const to = event.data?.['to'];
+  const next = typeof to === 'string' ? `switching to ${to}` : 'no backup model is left';
+  return `${role?.label ?? 'Agent'}: AI model unavailable, ${next}`;
+}
+
 /** One live-feed line: `14:05  Judge ruled SAFE on "Weak hash" (95% sure)`. */
 export function feedLine(state: ViewState, item: FeedItem): string {
   const { event } = item;
@@ -317,6 +324,8 @@ export function feedLine(state: ViewState, item: FeedItem): string {
         return `Resumed ${title} where it stopped`;
       case 'run.finished':
         return 'Court adjourned';
+      case 'model.fallback':
+        return fallbackText(event);
       case 'heartbeat':
         return event.caseId === undefined
           ? `Watch check: ${event.summary.replace(/^watch:\s*/, '')}`
@@ -499,6 +508,7 @@ export function feedCells(state: ViewState, item: FeedItem): Cell[] {
   else if (['verify.failed', 'hung_jury', 'run.crashed_detected'].includes(event.type)) {
     fg = PALETTE.red;
   } else if (event.type === 'step.completed' && event.agent === 'system') fg = PALETTE.red;
+  else if (event.type === 'model.fallback') fg = PALETTE.yellow;
   else if (event.type === 'heartbeat' || event.type === 'step.resumed') fg = PALETTE.cyan;
   else if (event.type === 'run.started' || event.type === 'run.finished') fg = PALETTE.gold;
   return [
