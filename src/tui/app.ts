@@ -1,5 +1,5 @@
 import { createTestTui, runTui, type RunTuiOptions } from '@json-render/tui';
-import { buildSpec, moveSelection, type ViewContext } from './spec.js';
+import { buildSpec, caseScrollLimits, moveSelection, type ViewContext } from './spec.js';
 import { initialViewState, type ViewState } from './state.js';
 
 /** Default headless screen size: what the snapshots use. */
@@ -53,18 +53,49 @@ export function browseKey(
   return undefined;
 }
 
+/** What the viewer chose: a picked case and how far its text is scrolled. */
+export interface Viewing {
+  readonly selected: string | undefined;
+  readonly scroll: number;
+}
+
+/**
+ * The view after a key press: browsing starts the new case's text at the top; PgDn/space and PgUp
+ * scroll it by a page. The first press down opens the full text at its first line, so nothing the
+ * fitted layout cut is skipped. Returns `undefined` for other keys.
+ */
+export function viewKey(
+  key: { text: string; name: string },
+  state: ViewState,
+  viewing: Viewing,
+  context: ViewContext = {},
+): Viewing | undefined {
+  const browsed = browseKey(key, state, viewing.selected);
+  if (browsed) return { selected: browsed.selected, scroll: 0 };
+  const down = key.name === 'pagedown' || key.text === ' ';
+  if (!down && key.name !== 'pageup') return undefined;
+  const { max, page } = caseScrollLimits(state, { ...context, selectedCaseId: viewing.selected });
+  const from = Math.min(viewing.scroll, max);
+  let scroll: number;
+  if (down) scroll = Math.min(max, from === 0 ? 1 : from + page);
+  else scroll = from <= 1 ? 0 : Math.max(1, from - page);
+  return { selected: viewing.selected, scroll };
+}
+
 /** Run the view full-screen in the terminal (stdin/stdout unless other streams are given). */
 export function startTerminalView(
   io: Pick<RunTuiOptions, 'input' | 'output'> = {},
   context: ViewContext = {},
 ): ViewHost {
   let latest: ViewState = initialViewState;
-  let selected: string | undefined;
+  let viewing: Viewing = { selected: undefined, scroll: 0 };
+  let shownCase: string | undefined;
   const withWidth = (): ViewContext => ({
     ...context,
     columns: process.stdout.columns,
     rows: process.stdout.rows,
-    ...(selected ? { selectedCaseId: selected } : {}),
+    ...(viewing.selected ? { selectedCaseId: viewing.selected } : {}),
+    ...(viewing.scroll ? { caseScroll: viewing.scroll } : {}),
   });
   const draw = () => {
     app.session.dispatch({ type: 'spec.set', spec: buildSpec(latest, withWidth()) });
@@ -77,9 +108,9 @@ export function startTerminalView(
         app.stop();
         return true;
       }
-      const browsed = browseKey(key, latest, selected);
-      if (!browsed) return false;
-      selected = browsed.selected;
+      const next = viewKey(key, latest, viewing, withWidth());
+      if (!next) return false;
+      viewing = next;
       draw();
       return true;
     },
@@ -87,6 +118,10 @@ export function startTerminalView(
   return {
     show: (state) => {
       latest = state;
+      // When the court moves to another case, its text starts at the top.
+      const current = viewing.selected ?? state.currentCaseId;
+      if (current !== shownCase) viewing = { ...viewing, scroll: 0 };
+      shownCase = current;
       draw();
     },
     done: async () => (await app.done()).exitCode,

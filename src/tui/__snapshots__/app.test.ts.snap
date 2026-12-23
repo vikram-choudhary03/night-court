@@ -34,8 +34,8 @@ Resumed "Weak TLS/SSL protocol" where it left off
 │03:45  Crash detected: resuming from the last saved step                                                              │
 │03:45  Resumed "Weak TLS/SSL protocol" where it stopped                                                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-Progress: 3 of 5 cases done         q quit  ·  ↑↓ browse cases  ·  f follow live  ·  SAFE / UNSURE wait for your OK in
-████████████████████▍░░░░░░░░░░░░░  the morning docket"
+Progress: 3 of 5 cases done         q quit · ↑↓ browse cases · f follow live · PgUp/PgDn scroll case · SAFE/UNSURE need
+████████████████████▍░░░░░░░░░░░░░  OK"
 `;
 
 exports[`live view at 80x24 > renders a case under argument with the resume notice 1`] = `
@@ -61,8 +61,8 @@ Resumed "Weak TLS/SSL protocol" where it left off
 │03:45  Crash detected: resuming from the last saved step                      │
 │03:45  Resumed "Weak TLS/SSL protocol" where it stopped                       │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-Progress: 3 of 5 cases done         q quit  ·  ↑↓ browse cases  ·  f follow live
-████████████████████▍░░░░░░░░░░░░░   ·  SAFE / UNSURE wait for your OK in the"
+Progress: 3 of 5 cases done         q quit · ↑↓ browse cases · f follow live ·
+████████████████████▍░░░░░░░░░░░░░  PgUp/PgDn scroll case · SAFE/UNSURE need OK"
 `;
 
 exports[`live view at 80x24 > renders the adjournment when the court went quiet mid-run 1`] = `
@@ -88,8 +88,8 @@ Court adjourned (process stopped)
 │03:46  Agent Judge ruled UNSURE on "Weak TLS/SSL protocol"                    │
 │03:46  Hung jury on "Weak TLS/SSL protocol": goes to a human                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-Progress: 4 of 5 cases done         q quit  ·  ↑↓ browse cases  ·  f follow live
-███████████████████████████▎░░░░░░   ·  SAFE / UNSURE wait for your OK in the"
+Progress: 4 of 5 cases done         q quit · ↑↓ browse cases · f follow live ·
+███████████████████████████▎░░░░░░  PgUp/PgDn scroll case · SAFE/UNSURE need OK"
 `;
 
 exports[`live view at 80x24 > renders the empty screen while waiting for events 1`] = `
@@ -115,8 +115,8 @@ Waiting for the court to open...
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-Progress: 0 of 0 cases done         q quit  ·  ↑↓ browse cases  ·  f follow live
-░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   ·  SAFE / UNSURE wait for your OK in the"
+Progress: 0 of 0 cases done         q quit · ↑↓ browse cases · f follow live ·
+░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  PgUp/PgDn scroll case · SAFE/UNSURE need OK"
 `;
 
 exports[`live view at 80x24 > renders the finished fixture run 1`] = `
@@ -142,8 +142,8 @@ Running 0:18:59  ·  started 03:30 IST  ·  AI tokens 337.1k
 │03:48  Agent Judge ruled SAFE on "Unencrypted http:// link"                   │
 │03:48  Court adjourned                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-Progress: 5 of 5 cases done         q quit  ·  ↑↓ browse cases  ·  f follow live
-██████████████████████████████████   ·  SAFE / UNSURE wait for your OK in the"
+Progress: 5 of 5 cases done         q quit · ↑↓ browse cases · f follow live ·
+██████████████████████████████████  PgUp/PgDn scroll case · SAFE/UNSURE need OK"
 `;
 
 exports[`live view at 80x24 > renders the finished run at 120x35 1`] = `
@@ -180,6 +180,6 @@ Running 0:18:59  ·  started 03:30 IST  ·  target 6h 30m (5% done)  ·  AI toke
 │03:48  Agent Judge ruled SAFE on "Unencrypted http:// link"                                                           │
 │03:48  Court adjourned                                                                                                │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-Progress: 5 of 5 cases done         q quit  ·  ↑↓ browse cases  ·  f follow live  ·  SAFE / UNSURE wait for your OK in
-██████████████████████████████████  the morning docket"
+Progress: 5 of 5 cases done         q quit · ↑↓ browse cases · f follow live · PgUp/PgDn scroll case · SAFE/UNSURE need
+██████████████████████████████████  OK"
 `;

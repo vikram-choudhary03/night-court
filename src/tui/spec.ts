@@ -29,6 +29,8 @@ export interface ViewContext {
   readonly rows?: number;
   /** A case the viewer picked with the arrow keys; unset follows the case in court. */
   readonly selectedCaseId?: string;
+  /** How many lines the case panel's text is scrolled down; unset or 0 is the fitted layout. */
+  readonly caseScroll?: number;
 }
 
 const BANNER_TONES = { info: 'primary', warn: 'destructive', done: 'success' } as const;
@@ -831,6 +833,132 @@ function caseSayings(entry: DocketEntry): Said[] {
   return sayings;
 }
 
+/** `text` wrapped at word breaks into lines of at most `width` columns; longer words are split. */
+export function wrapLines(text: string, width: number): string[] {
+  const room = Math.max(1, width);
+  const lines: string[] = [];
+  let line = '';
+  for (let word of text.split(/\s+/).filter(Boolean)) {
+    if (line && line.length + 1 + word.length <= room) {
+      line += ` ${word}`;
+      continue;
+    }
+    if (line) lines.push(line);
+    for (; word.length > room; word = word.slice(room)) lines.push(word.slice(0, room));
+    line = word;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/** One line of the scrolled case text. */
+type ScrollLine =
+  | { readonly kind: 'blank' }
+  | { readonly kind: 'label'; readonly said: Said }
+  | { readonly kind: 'words' | 'next'; readonly text: string };
+
+/** How the case panel shares `width` x `height`, both fitted and scrolled. */
+function caseLayout(entry: DocketEntry, width: number, height: number) {
+  const steps = stepperText(entry);
+  const stepLines = lineCount(steps, width);
+  const sayings = caseSayings(entry);
+  const next = nextText(entry);
+  const nextLines = next ? lineCount(`→ ${next}`, width) : 0;
+  // Inside the border: title, file line, steps, a label per saying, the next step; the rest is words.
+  const fixedLines = 2 + 2 + stepLines + sayings.length + nextLines;
+  const gap = height - fixedLines >= 2;
+  const room = height - fixedLines - (gap ? 1 : 0);
+  const need = sayings.map((saying) => (saying.words ? lineCount(saying.words, width) : 0));
+  const lines = shareLines(need, room);
+  const cut = sayings.some((saying, index) => {
+    const count = lines[index] ?? 0;
+    return saying.words && (count === 0 || clip(saying.words, width, count) !== saying.words);
+  });
+  // On short screens the scrolled text takes the room of the steps and the next step moves into it.
+  const pinned = room + sayings.length >= 4;
+  const window = Math.max(0, pinned ? room + sayings.length + (gap ? 1 : 0) : height - 4);
+  // Line 0 is the gap above the text, so an offset of 1 shows the text from its first line.
+  const list: ScrollLine[] = sayings.flatMap((said): ScrollLine[] => [
+    { kind: 'blank' },
+    { kind: 'label', said },
+    ...wrapLines(said.words ?? '', width).map((text) => ({ kind: 'words' as const, text })),
+  ]);
+  if (!pinned && next) {
+    list.push({ kind: 'blank' });
+    list.push(...wrapLines(`→ ${next}`, width).map((text) => ({ kind: 'next' as const, text })));
+  }
+  const overflows = window > 0 && (cut || list.length - 1 > window);
+  const max = overflows ? Math.max(1, list.length - window) : 0;
+  return {
+    steps,
+    stepLines,
+    sayings,
+    next,
+    nextLines,
+    gap,
+    room,
+    need,
+    lines,
+    pinned,
+    window,
+    list,
+    max,
+  };
+}
+
+type CaseLayout = ReturnType<typeof caseLayout>;
+
+/** The sayings fitted to the panel, each cut to its share of the lines. */
+function fittedText(screen: Screen, layout: CaseLayout, width: number): string[] {
+  const { sayings, lines, room, gap } = layout;
+  const children: string[] = [];
+  const spare = room - lines.reduce((sum, count) => sum + count, 0);
+  const gaps = spare >= sayings.length;
+  if (gap) children.push(screen.text('case-gap', ' ', { wrap: false, size: 1 }));
+  sayings.forEach((saying, index) => {
+    children.push(screen.row(`case-${saying.key}-label`, saying.label, undefined, width));
+    const count = lines[index] ?? 0;
+    if (saying.words && count > 0) {
+      children.push(
+        screen.text(`case-${saying.key}`, clip(saying.words, width, count), {
+          fg: PALETTE.white,
+          wrap: true,
+          size: count,
+        }),
+      );
+    }
+    if (gaps) children.push(screen.text(`case-${saying.key}-gap`, ' ', { wrap: false, size: 1 }));
+  });
+  return children;
+}
+
+/** The window of the unclipped text that starts `offset` lines down, never past the end. */
+function scrolledText(screen: Screen, layout: CaseLayout, width: number, offset: number): string[] {
+  const start = Math.min(offset, layout.max);
+  return layout.list.slice(start, start + layout.window).map((line, index) => {
+    if (line.kind === 'label') {
+      return screen.row(`case-${line.said.key}-label`, line.said.label, undefined, width);
+    }
+    if (line.kind === 'blank') {
+      return screen.text(`case-line-${index}`, ' ', { wrap: false, size: 1 });
+    }
+    return screen.text(`case-line-${index}`, line.text, {
+      fg: line.kind === 'next' ? PALETTE.gold : PALETTE.white,
+      wrap: false,
+      size: 1,
+    });
+  });
+}
+
+const SCROLL_HINT = 'PgUp/PgDn scroll';
+
+/** The longest form of the title, with the scroll hint, that the panel's border has room for. */
+function scrollTitle(title: string, width: number): string {
+  const short = title.replace(/\s+\(.*\)$/, '');
+  const forms = [`${title}  ·  ${SCROLL_HINT}`, `${short} · ${SCROLL_HINT}`];
+  return forms.find((form) => form.length <= width - 2) ?? SCROLL_HINT;
+}
+
 /** The case in court (or the one picked), fitted to `width` x `height` inside its border. */
 function casePanel(
   screen: Screen,
@@ -838,6 +966,7 @@ function casePanel(
   width: number,
   height: number,
   title = 'Now in court',
+  scroll = 0,
 ): string {
   const entry = state.docket.find((candidate) => candidate.caseId === state.currentCaseId);
   if (!entry) {
@@ -846,8 +975,9 @@ function casePanel(
     ]);
   }
   const issue = ruleTitle(entry.rule);
-  const steps = stepperText(entry);
-  const stepLines = lineCount(steps, width);
+  const layout = caseLayout(entry, width, height);
+  const { steps, stepLines, next, nextLines, pinned } = layout;
+  const scrolled = scroll > 0 && layout.max > 0;
   const children = [
     screen.row(
       'case-title',
@@ -866,37 +996,18 @@ function casePanel(
         wrap: false,
       },
     ),
-    steps.length < width
-      ? screen.row('case-steps', stepCells(entry))
-      : screen.text('case-steps', steps, { fg: PALETTE.cyan, wrap: true, size: stepLines }),
   ];
-  const sayings = caseSayings(entry);
-  const next = nextText(entry);
-  const nextLines = next ? lineCount(`→ ${next}`, width) : 0;
-  // Inside the border: title, file line, steps, a label per saying, the next step; the rest is words.
-  const fixedLines = 2 + 2 + stepLines + sayings.length + nextLines;
-  const gap = height - fixedLines >= 2;
-  const room = height - fixedLines - (gap ? 1 : 0);
-  const need = sayings.map((saying) => (saying.words ? lineCount(saying.words, width) : 0));
-  const lines = shareLines(need, room);
-  const spare = room - lines.reduce((sum, count) => sum + count, 0);
-  const gaps = spare >= sayings.length;
-  if (gap) children.push(screen.text('case-gap', ' ', { wrap: false, size: 1 }));
-  sayings.forEach((saying, index) => {
-    children.push(screen.row(`case-${saying.key}-label`, saying.label, undefined, width));
-    const count = lines[index] ?? 0;
-    if (saying.words && count > 0) {
-      children.push(
-        screen.text(`case-${saying.key}`, clip(saying.words, width, count), {
-          fg: PALETTE.white,
-          wrap: true,
-          size: count,
-        }),
-      );
-    }
-    if (gaps) children.push(screen.text(`case-${saying.key}-gap`, ' ', { wrap: false, size: 1 }));
-  });
-  if (next) {
+  if (!scrolled || pinned) {
+    children.push(
+      steps.length < width
+        ? screen.row('case-steps', stepCells(entry))
+        : screen.text('case-steps', steps, { fg: PALETTE.cyan, wrap: true, size: stepLines }),
+    );
+  }
+  children.push(
+    ...(scrolled ? scrolledText(screen, layout, width, scroll) : fittedText(screen, layout, width)),
+  );
+  if (next && (!scrolled || pinned)) {
     children.push(
       screen.text('case-next', `→ ${next}`, {
         fg: PALETTE.gold,
@@ -906,7 +1017,11 @@ function casePanel(
       }),
     );
   }
-  return screen.stack('caseBox', { border: 'rounded', title, size: -1 }, children);
+  return screen.stack(
+    'caseBox',
+    { border: 'rounded', title: layout.max > 0 ? scrollTitle(title, width) : title, size: -1 },
+    children,
+  );
 }
 
 function agentsPanel(screen: Screen, state: ViewState, wide: boolean, room: number): string {
@@ -953,23 +1068,46 @@ function bodyRows(rows: number, tall: boolean): number {
   return Math.max(6, rows - fixed);
 }
 
-/** The whole screen as a json-render spec built only from the view state and its context. */
-export function buildSpec(state: ViewState, context: ViewContext = {}): Spec {
-  const counts = tally(state);
+/** Panel widths and the body's height for a screen size. */
+function geometry(context: ViewContext) {
   const columns = context.columns ?? 80;
   const rows = context.rows ?? 24;
   const wide = columns >= WIDE_COLUMNS;
   const tall = rows >= TALL_ROWS;
-  const screen = new Screen();
   const docketWidth = wide ? 72 : 50;
   const caseWidth = Math.max(30, columns - docketWidth - 2);
-  const height = bodyRows(rows, tall);
-  // A case picked with the arrow keys takes the docket highlight and the case panel.
+  return { columns, wide, tall, docketWidth, caseWidth, height: bodyRows(rows, tall) };
+}
+
+/** A case picked with the arrow keys takes the docket highlight and the case panel. */
+function shownState(state: ViewState, context: ViewContext) {
   const picked = state.docket.some((entry) => entry.caseId === context.selectedCaseId);
   const shown = picked ? { ...state, currentCaseId: context.selectedCaseId } : state;
+  return { picked, shown };
+}
+
+/** How far the shown case's text scrolls (`max` 0: it all fits) and how far one page moves. */
+export function caseScrollLimits(
+  state: ViewState,
+  context: ViewContext = {},
+): { max: number; page: number } {
+  const { shown } = shownState(state, context);
+  const entry = shown.docket.find((candidate) => candidate.caseId === shown.currentCaseId);
+  if (!entry) return { max: 0, page: 1 };
+  const { caseWidth, height } = geometry(context);
+  const { max, window } = caseLayout(entry, caseWidth, height);
+  return { max, page: Math.max(1, window - 1) };
+}
+
+/** The whole screen as a json-render spec built only from the view state and its context. */
+export function buildSpec(state: ViewState, context: ViewContext = {}): Spec {
+  const counts = tally(state);
+  const { columns, wide, tall, docketWidth, caseWidth, height } = geometry(context);
+  const screen = new Screen();
+  const { picked, shown } = shownState(state, context);
   const body = screen.stack('body', { direction: 'horizontal', size: -1 }, [
     docketPanel(screen, shown, wide, height - 3, docketWidth - 2),
-    casePanel(screen, shown, caseWidth, height, casePanelTitle(shown, picked)),
+    casePanel(screen, shown, caseWidth, height, casePanelTitle(shown, picked), context.caseScroll),
   ]);
   const progress = screen.elements;
   progress.progress = {
@@ -984,7 +1122,7 @@ export function buildSpec(state: ViewState, context: ViewContext = {}): Spec {
   };
   const help = screen.text(
     'help',
-    'q quit  ·  ↑↓ browse cases  ·  f follow live  ·  SAFE / UNSURE wait for your OK in the morning docket',
+    'q quit · ↑↓ browse cases · f follow live · PgUp/PgDn scroll case · SAFE/UNSURE need OK',
     { fg: PALETTE.grey, size: -1 },
   );
   const footer = screen.stack('footer', { direction: 'horizontal', gap: 2, size: 2 }, [
