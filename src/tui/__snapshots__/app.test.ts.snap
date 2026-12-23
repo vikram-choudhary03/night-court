@@ -1,109 +1,185 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`live view at 80x24 > renders a case under argument at 120x35 1`] = `
+"▌NIGHT COURT   AI agents judge SonarQube security issues in owner/repo
+Running 0:15:21  ·  started 03:30 IST  ·  target 6h 30m (4% done)  ·  AI tokens 260.6k
+Resumed "Weak TLS/SSL protocol" where it left off
+╭ JUDGED ──────────╮╭ FIXED ───────────╮╭ SAFE ────────────╮╭ UNSURE ──────────╮╭ PAUSED ──────────╮╭ HUNG JURY ───────╮
+│3/5  cases        ││2  PRs merged     ││1  need your OK   ││0  need you       ││0  will retry     ││0  to a human     │
+╰──────────────────╯╰──────────────────╯╰──────────────────╯╰──────────────────╯╰──────────────────╯╰──────────────────╯
+╭ Docket (worst first) ────────────────────────────────────────────────╮╭ Now in court  (↑↓ see other cases) ──────────╮
+│Sev   Issue                          File             Outcome         ││Weak TLS/SSL protocol   HIGH                  │
+│HIGH  Weak hash (MD5/SHA-1)          -                ✓ SAFE          ││-  ·  SonarQube rule python:S4423             │
+│HIGH  Unencrypted http:// link       -                ✓ FIXED #41     ││Issue Fetcher ✓ → Investigator ✓ → Arguments …│
+│HIGH  Predictable random numbers     -                ✓ FIXED #43     ││→ Judge · → Tirion fix · → SonarQube gate ·   │
+│HIGH  Weak TLS/SSL protocol          -                … arguing       ││                                              │
+│HIGH  Unencrypted http:// link       -                … opening       ││                                              │
+│                                                                      ││▍The investigator is gathering evidence...    │
+│                                                                      ││                                              │
+╰──────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────╯
+╭ Agents at work ──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Agent                 Status     AI model                 Doing now                                                   │
+│Agent Issue Fetcher   ✓ done     no AI (code)             Plain HTTP request to 127.0.0.1 in the test server          │
+│Agent Investigator    ✓ done     claude-sonnet-5-5        Case file ready: ssl context built in two places            │
+│Agent Prosecutor      ● working  claude-sonnet-5-5        arguing it can be exploited...                              │
+│Agent Defender        ● working  claude-sonnet-5-5        arguing it is safe...                                       │
+│Agent Judge           ✓ done     claude-sonnet-5-5        Appeal 1: Fixer gets Sonar's findings for the retry jitter  │
+│Agent Fixer (Tirion)  ✓ done     Tirion (Claude)          Opened PR #43: secrets.SystemRandom for nonce and jitter    │
+│Agent Verifier        ✓ done     no AI (code)             SonarQube: both issues gone on PR #43                       │
+│Agent Recorder        · idle     -                        -                                                           │
+│Agent Reporter        · idle     -                        -                                                           │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ Live feed (India time) ──────────────────────────────────────────────────────────────────────────────────────────────╮
+│03:43  Agent Investigator: Case file ready: ssl context built in two places                                           │
+│03:45  Crash detected: resuming from the last saved step                                                              │
+│03:45  Resumed "Weak TLS/SSL protocol" where it stopped                                                               │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+Progress: 3 of 5 cases done         q quit  ·  ↑↓ browse cases  ·  f follow live  ·  SAFE / UNSURE wait for your OK in
+████████████████████▍░░░░░░░░░░░░░  the morning docket"
+`;
+
 exports[`live view at 80x24 > renders a case under argument with the resume notice 1`] = `
-"NIGHT COURT  |  run 0:15:21  |  case 4/5  |  cost 260.6k tok $1.07
-Resumed at case #4, step argue
-╭ Docket ───────────────────────────────────╮╭ case-4 ─────────────────────────╮
-│Case   Rule         Status      Verdict    ││python:S4423 - step argue        │
-│case-1 python:S4790 needs_human SAFE       ││                                 │
-│case-2 python:S5332 fixed       EXPLOITABLE││No arguments yet.                │
-│case-3 python:S2245 fixed       EXPLOITABLE││                                 │
-│case-4 python:S4423 in_progress -          ││                                 │
-│case-5 python:S5332 open        -          ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-╰───────────────────────────────────────────╯╰─────────────────────────────────╯
-Progress 3/5 cases                       Cases/hour 11.7
-███████████████████████▍░░░░░░░░░░░░░░░      █▅▂
-                                             ████▆▅▄▃▂▂▁ █▇▆▆▅▅▄▃▃▃▂▂▂▁▁▁▅▄▄▄▃▃▃
-                                             ███████████████████████████████████"
+"▌NIGHT COURT   AI agents judge SonarQube security issues
+Running 0:15:21  ·  started 03:30 IST  ·  AI tokens 260.6k
+Resumed "Weak TLS/SSL protocol" where it left off
+╭ JUDGED ───╮╭ FIXED ────╮╭ SAFE ─────╮╭ UNSURE ───╮╭ PAUSED ───╮╭ HUNG JURY ──╮
+│3/5  cases ││2  PRs merg││1  need you││0  need you││0  will ret││0  to a human│
+╰───────────╯╰───────────╯╰───────────╯╰───────────╯╰───────────╯╰─────────────╯
+╭ Docket (worst first) ──────────────────────────╮╭ Now in court  (↑↓ see oth… ╮
+│Sev   Issue                  Outcome            ││Weak TLS/SSL protocol   HIGH│
+│HIGH  Weak hash (MD5/SHA-1)  ✓ SAFE             ││-  ·  SonarQube rule python:│
+│HIGH  Unencrypted http:// l… ✓ FIXED #41        ││Issue Fetcher ✓ →           │
+│HIGH  Predictable random nu… ✓ FIXED #43        ││Investigator ✓ → Arguments …│
+│HIGH  Weak TLS/SSL protocol  … arguing          ││→ Judge · → Tirion fix · →  │
+│HIGH  Unencrypted http:// l… … opening          ││SonarQube gate ·            │
+│                                                ││                            │
+│                                                ││▍The investigator is gatheri│
+│                                                ││                            │
+╰────────────────────────────────────────────────╯╰────────────────────────────╯
+╭ Live feed (India time) ──────────────────────────────────────────────────────╮
+│03:43  Agent Investigator: Case file ready: ssl context built in two places   │
+│03:45  Crash detected: resuming from the last saved step                      │
+│03:45  Resumed "Weak TLS/SSL protocol" where it stopped                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+Progress: 3 of 5 cases done         q quit  ·  ↑↓ browse cases  ·  f follow live
+████████████████████▍░░░░░░░░░░░░░   ·  SAFE / UNSURE wait for your OK in the"
 `;
 
 exports[`live view at 80x24 > renders the adjournment when the court went quiet mid-run 1`] = `
-"NIGHT COURT  |  run 0:16:54  |  case 4/5  |  cost 284.4k tok $1.16
+"▌NIGHT COURT   AI agents judge SonarQube security issues
+Running 0:16:54  ·  started 03:30 IST  ·  AI tokens 284.4k
 Court adjourned (process stopped)
-╭ Docket ───────────────────────────────────╮╭ case-4 ─────────────────────────╮
-│Case   Rule         Status      Verdict    ││python:S4423 - step judge -      │
-│case-1 python:S4790 needs_human SAFE       ││UNSURE (52%)                     │
-│case-2 python:S5332 fixed       EXPLOITABLE││                                 │
-│case-3 python:S2245 fixed       EXPLOITABLE││• Prosecutor: The context        │
-│case-4 python:S4423 hung_jury   UNSURE     ││  accepts TLS 1.0 when the       │
-│case-5 python:S5332 open        -          ││  server offers it; a downgrade  │
-│                                           ││  is possible.                   │
-│                                           ││• Defender: Only old Twitch edge │
-│                                           ││  servers hit this path, and     │
-│                                           ││  they are gone; the branch is   │
-│                                           ││  dead code.                     │
-│                                           ││• Judge: Cannot tell if the      │
-│                                           ││  legacy path is reachable.      │
-│                                           ││  Asking for more evidence once. │
-│                                           ││• Judge: Still unsure after more │
-│                                           ││  evidence: sent to a human      │
-╰───────────────────────────────────────────╯╰─────────────────────────────────╯
-Progress 4/5 cases                       Cases/hour 14.2
-███████████████████████████████▎░░░░░░░     █▄▁
-                                            ███▇▅▄▃▂▁▁ ▇▆▅▅▄▃▃▂▂▂▁▁▁  ▄▃▃▃▂▂▂▁▄▄
-                                            ████████████████████████████████████"
+╭ JUDGED ───╮╭ FIXED ────╮╭ SAFE ─────╮╭ UNSURE ───╮╭ PAUSED ───╮╭ HUNG JURY ──╮
+│4/5  cases ││2  PRs merg││1  need you││1  need you││0  will ret││1  to a human│
+╰───────────╯╰───────────╯╰───────────╯╰───────────╯╰───────────╯╰─────────────╯
+╭ Docket (worst first) ──────────────────────────╮╭ Now in court  (↑↓ see oth… ╮
+│Sev   Issue                  Outcome            ││Weak TLS/SSL protocol   HIGH│
+│HIGH  Weak hash (MD5/SHA-1)  ✓ SAFE             ││-  ·  SonarQube rule python:│
+│HIGH  Unencrypted http:// l… ✓ FIXED #41        ││Issue Fetcher ✓ →           │
+│HIGH  Predictable random nu… ✓ FIXED #43        ││Investigator ✓ → Arguments ✓│
+│HIGH  Weak TLS/SSL protocol  ✗ hung jury        ││→ Judge ✓ → no fix needed   │
+│HIGH  Unencrypted http:// l… … opening          ││▍JUDGE ▸ UNSURE (52% sure)  │
+│                                                ││→ Hung jury: the fix failed │
+│                                                ││twice, so a human decides.  │
+│                                                ││                            │
+╰────────────────────────────────────────────────╯╰────────────────────────────╯
+╭ Live feed (India time) ──────────────────────────────────────────────────────╮
+│03:45  Resumed "Weak TLS/SSL protocol" where it stopped                       │
+│03:46  Agent Judge ruled UNSURE on "Weak TLS/SSL protocol"                    │
+│03:46  Hung jury on "Weak TLS/SSL protocol": goes to a human                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+Progress: 4 of 5 cases done         q quit  ·  ↑↓ browse cases  ·  f follow live
+███████████████████████████▎░░░░░░   ·  SAFE / UNSURE wait for your OK in the"
 `;
 
 exports[`live view at 80x24 > renders the empty screen while waiting for events 1`] = `
-"NIGHT COURT  |  run 0:00:00  |  case 0/0  |  cost 0 tok
-Waiting for court events...
-╭ Docket ───────────────────────────────────╮╭ Current case ───────────────────╮
-│Case   Rule         Status      Verdict    ││Waiting for the first case...    │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-╰───────────────────────────────────────────╯╰─────────────────────────────────╯
-Progress 0/0 cases                       Cases/hour 0
-░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
-
-"
+"▌NIGHT COURT   AI agents judge SonarQube security issues
+Not started yet
+Waiting for the court to open...
+╭ JUDGED ───╮╭ FIXED ────╮╭ SAFE ─────╮╭ UNSURE ───╮╭ PAUSED ───╮╭ HUNG JURY ──╮
+│0/0  cases ││0  PRs merg││0  need you││0  need you││0  will ret││0  to a human│
+╰───────────╯╰───────────╯╰───────────╯╰───────────╯╰───────────╯╰─────────────╯
+╭ Docket (worst first) ──────────────────────────╮╭ Now in court ──────────────╮
+│Sev   Issue                  Outcome            ││Waiting for the first       │
+│No cases yet.                                   ││case...                     │
+│                                                ││                            │
+│                                                ││                            │
+│                                                ││                            │
+│                                                ││                            │
+│                                                ││                            │
+│                                                ││                            │
+│                                                ││                            │
+╰────────────────────────────────────────────────╯╰────────────────────────────╯
+╭ Live feed (India time) ──────────────────────────────────────────────────────╮
+│Nothing yet.                                                                  │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+Progress: 0 of 0 cases done         q quit  ·  ↑↓ browse cases  ·  f follow live
+░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   ·  SAFE / UNSURE wait for your OK in the"
 `;
 
 exports[`live view at 80x24 > renders the finished fixture run 1`] = `
-"NIGHT COURT  |  run 0:18:59  |  case 5/5  |  cost 337.1k tok $1.36
-Court adjourned: 2 fixed, 2 held for a human, 1 hung jury
-╭ Docket ───────────────────────────────────╮╭ case-5 ─────────────────────────╮
-│Case   Rule         Status      Verdict    ││python:S5332 - step judge - SAFE │
-│case-1 python:S4790 needs_human SAFE       ││(95%)                            │
-│case-2 python:S5332 fixed       EXPLOITABLE││                                 │
-│case-3 python:S2245 fixed       EXPLOITABLE││• Prosecutor: Plain HTTP         │
-│case-4 python:S4423 hung_jury   UNSURE     ││  request; Sonar marks it as a   │
-│case-5 python:S5332 needs_human SAFE       ││  hotspot.                       │
-│                                           ││• Defender: It targets 127.0.0.1 │
-│                                           ││  inside the test server         │
-│                                           ││  fixture; nothing leaves the    │
-│                                           ││  machine.                       │
-│                                           ││• Judge: Localhost HTTP in test  │
-│                                           ││  code. Held for a human to      │
-│                                           ││  accept.                        │
-│                                           ││                                 │
-│                                           ││                                 │
-│                                           ││                                 │
-╰───────────────────────────────────────────╯╰─────────────────────────────────╯
-Progress 5/5 cases                       Cases/hour 15.8
-███████████████████████████████████████     █▄▁      ▁
-                                            ███▇▅▄▃▂▁██▇▆▅▅▄▃▃▂▂▂▁▁▅▄▄▄▃▃▃▆▅▅▅▄▇
-                                            ████████████████████████████████████"
+"▌NIGHT COURT   AI agents judge SonarQube security issues
+Running 0:18:59  ·  started 03:30 IST  ·  AI tokens 337.1k
+■ Court adjourned: 5 of 5 judged
+╭ JUDGED ───╮╭ FIXED ────╮╭ SAFE ─────╮╭ UNSURE ───╮╭ PAUSED ───╮╭ HUNG JURY ──╮
+│5/5  cases ││2  PRs merg││2  need you││1  need you││0  will ret││1  to a human│
+╰───────────╯╰───────────╯╰───────────╯╰───────────╯╰───────────╯╰─────────────╯
+╭ Docket (worst first) ──────────────────────────╮╭ Now in court  (↑↓ see oth… ╮
+│Sev   Issue                  Outcome            ││Unencrypted http:// linkH…  │
+│HIGH  Weak hash (MD5/SHA-1)  ✓ SAFE             ││-  ·  SonarQube rule python:│
+│HIGH  Unencrypted http:// l… ✓ FIXED #41        ││Issue Fetcher ✓ →           │
+│HIGH  Predictable random nu… ✓ FIXED #43        ││Investigator ✓ → Arguments ✓│
+│HIGH  Weak TLS/SSL protocol  ✗ hung jury        ││→ Judge ✓ → no fix needed   │
+│HIGH  Unencrypted http:// l… ✓ SAFE             ││▍JUDGE ▸ SAFE (95% sure)    │
+│                                                ││→ Waits in the morning      │
+│                                                ││docket for a human to       │
+│                                                ││approve with one click.     │
+╰────────────────────────────────────────────────╯╰────────────────────────────╯
+╭ Live feed (India time) ──────────────────────────────────────────────────────╮
+│03:47  Agent Investigator: Case file ready: callers, data flow and git histo… │
+│03:48  Agent Judge ruled SAFE on "Unencrypted http:// link"                   │
+│03:48  Court adjourned                                                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+Progress: 5 of 5 cases done         q quit  ·  ↑↓ browse cases  ·  f follow live
+██████████████████████████████████   ·  SAFE / UNSURE wait for your OK in the"
+`;
+
+exports[`live view at 80x24 > renders the finished run at 120x35 1`] = `
+"▌NIGHT COURT   AI agents judge SonarQube security issues in owner/repo
+Running 0:18:59  ·  started 03:30 IST  ·  target 6h 30m (5% done)  ·  AI tokens 337.1k
+■ Court adjourned: 5 of 5 judged
+╭ JUDGED ──────────╮╭ FIXED ───────────╮╭ SAFE ────────────╮╭ UNSURE ──────────╮╭ PAUSED ──────────╮╭ HUNG JURY ───────╮
+│5/5  cases        ││2  PRs merged     ││2  need your OK   ││1  need you       ││0  will retry     ││1  to a human     │
+╰──────────────────╯╰──────────────────╯╰──────────────────╯╰──────────────────╯╰──────────────────╯╰──────────────────╯
+╭ Docket (worst first) ────────────────────────────────────────────────╮╭ Now in court  (↑↓ see other cases) ──────────╮
+│Sev   Issue                          File             Outcome         ││Unencrypted http:// link   HIGH               │
+│HIGH  Weak hash (MD5/SHA-1)          -                ✓ SAFE          ││-  ·  SonarQube rule python:S5332             │
+│HIGH  Unencrypted http:// link       -                ✓ FIXED #41     ││Issue Fetcher ✓ → Investigator ✓ → Arguments ✓│
+│HIGH  Predictable random numbers     -                ✓ FIXED #43     ││→ Judge ✓ → no fix needed                     │
+│HIGH  Weak TLS/SSL protocol          -                ✗ hung jury     ││▍JUDGE ▸ SAFE (95% sure)                      │
+│HIGH  Unencrypted http:// link       -                ✓ SAFE          ││                                              │
+│                                                                      ││→ Waits in the morning docket for a human to  │
+│                                                                      ││approve with one click.                       │
+╰──────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────╯
+╭ Agents at work ──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Agent                 Status     AI model                 Doing now                                                   │
+│Agent Issue Fetcher   ✓ done     no AI (code)             Plain HTTP request to 127.0.0.1 in the test server          │
+│Agent Investigator    ✓ done     claude-sonnet-5-5        Case file ready: callers, data flow and git history collec… │
+│Agent Prosecutor      ● working  claude-sonnet-5-5        arguing it can be exploited...                              │
+│Agent Defender        ● working  claude-sonnet-5-5        arguing it is safe...                                       │
+│Agent Judge           ✓ done     claude-sonnet-5-5        Localhost HTTP in test code. Held for a human to accept.    │
+│Agent Fixer (Tirion)  ✓ done     Tirion (Claude)          Opened PR #43: secrets.SystemRandom for nonce and jitter    │
+│Agent Verifier        ✓ done     no AI (code)             SonarQube: both issues gone on PR #43                       │
+│Agent Recorder        · idle     -                        -                                                           │
+│Agent Reporter        · idle     -                        -                                                           │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ Live feed (India time) ──────────────────────────────────────────────────────────────────────────────────────────────╮
+│03:47  Agent Investigator: Case file ready: callers, data flow and git history collected                              │
+│03:48  Agent Judge ruled SAFE on "Unencrypted http:// link"                                                           │
+│03:48  Court adjourned                                                                                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+Progress: 5 of 5 cases done         q quit  ·  ↑↓ browse cases  ·  f follow live  ·  SAFE / UNSURE wait for your OK in
+██████████████████████████████████  the morning docket"
 `;

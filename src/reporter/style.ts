@@ -107,13 +107,36 @@ caption {
 .pledge {
   font-weight: 600;
 }
+.night {
+  max-width: 46rem;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--soft);
+}
+.night strong {
+  color: var(--ink);
+}
+.sonar-says {
+  margin: 0.25rem 0 0.5rem;
+  color: var(--soft);
+  font-size: 0.9rem;
+  font-style: italic;
+}
 .cta {
   display: inline-block;
-  padding: 0.6rem 1rem;
+  padding: 0.7rem 1.2rem;
   border: 2px solid var(--link);
   border-radius: 0.5rem;
-  font-weight: 600;
+  background: var(--link);
+  color: var(--bg);
+  font-weight: 700;
   text-decoration: none;
+}
+.roster th[scope='row'] {
+  white-space: nowrap;
+}
+.roster td:last-child {
+  min-width: 12rem;
 }
 .stats {
   display: grid;

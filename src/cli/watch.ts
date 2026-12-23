@@ -1,7 +1,14 @@
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { findLatestRunDir, readEvents, tail } from '../log/index.js';
-import { renderScreen, startTerminalView, type ViewHost } from '../tui/app.js';
+import {
+  renderScreen,
+  SCREEN_COLUMNS,
+  SCREEN_ROWS,
+  startTerminalView,
+  type ViewHost,
+} from '../tui/app.js';
+import type { ViewContext } from '../tui/spec.js';
 import { createWatch, replayAll } from '../tui/controller.js';
 import {
   FIXTURE_EVENTS_PATH,
@@ -15,12 +22,16 @@ import {
 const FIXTURE_DELAY_MS = 250;
 
 export const WATCH_USAGE = `Usage: npm run watch -- [--fixture] [--events <file>] [--delay <ms>] [--print]
+                       [--hours <n>] [--repo <owner/name>] [--size <cols>x<rows>]
 
   (no flags)      follow the latest run in runs/
   --fixture       replay the committed fixture run
   --events <file> replay this events.jsonl instead of the fixture
   --delay <ms>    pause between replayed events (default ${FIXTURE_DELAY_MS})
-  --print         print the final 80x24 screen as text and exit (also used without a TTY)
+  --print         print the final screen as text and exit (also used without a TTY)
+  --hours <n>     the run's target length (its --min-hours), shown as progress
+  --repo <name>   the judged repository (default: TARGET_GH_REPO)
+  --size <WxH>    screen size for --print (default 80x24)
 
 Press q or Esc to quit.`;
 
@@ -28,7 +39,7 @@ export interface WatchCliDeps {
   /** Live tail and latest-run lookup; src/log/ by default. */
   readonly live?: LiveWiring;
   /** Where the interactive view runs; the terminal by default. */
-  readonly startView?: () => ViewHost;
+  readonly startView?: (context: ViewContext) => ViewHost;
   readonly isTty?: boolean;
   readonly out?: (text: string) => void;
   readonly err?: (text: string) => void;
@@ -51,6 +62,23 @@ interface WatchArgs {
   readonly delayMs: number;
   readonly print: boolean;
   readonly help: boolean;
+  readonly context: ViewContext;
+  readonly columns: number;
+  readonly rows: number;
+}
+
+function parseHours(text: string | undefined): number | undefined {
+  if (text === undefined) return undefined;
+  const hours = Number(text);
+  if (!Number.isFinite(hours) || hours <= 0) throw new Error('--hours must be a number > 0');
+  return hours;
+}
+
+function parseSize(text: string | undefined): { columns: number; rows: number } {
+  if (text === undefined) return { columns: SCREEN_COLUMNS, rows: SCREEN_ROWS };
+  const match = /^(\d+)x(\d+)$/.exec(text);
+  if (!match) throw new Error('--size must look like 120x35');
+  return { columns: Number(match[1]), rows: Number(match[2]) };
 }
 
 function parseWatchArgs(args: readonly string[]): WatchArgs {
@@ -62,18 +90,28 @@ function parseWatchArgs(args: readonly string[]): WatchArgs {
       delay: { type: 'string' },
       print: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
+      hours: { type: 'string' },
+      repo: { type: 'string' },
+      size: { type: 'string' },
     },
     strict: true,
     allowPositionals: false,
   });
   const delayMs = values.delay === undefined ? FIXTURE_DELAY_MS : Number(values.delay);
   if (!Number.isFinite(delayMs) || delayMs < 0) throw new Error('--delay must be a number >= 0');
+  const targetHours = parseHours(values.hours);
+  const repo = values.repo ?? process.env.TARGET_GH_REPO;
   return {
     fixture: values.fixture,
     events: values.events,
     delayMs,
     print: values.print,
     help: values.help,
+    context: {
+      ...(repo ? { repo } : {}),
+      ...(targetHours === undefined ? {} : { targetHours }),
+    },
+    ...parseSize(values.size),
   };
 }
 
@@ -123,10 +161,11 @@ export async function watchMain(args: readonly string[], deps: WatchCliDeps = {}
     return 1;
   }
   if (!interactive) {
-    out(renderScreen(await replayAll(source)).join('\n'));
+    const state = await replayAll(source);
+    out(renderScreen(state, options.columns, options.rows, options.context).join('\n'));
     return 0;
   }
-  return runInteractive(source, (deps.startView ?? startTerminalView)());
+  return runInteractive(source, (deps.startView ?? startTerminalView)(options.context));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

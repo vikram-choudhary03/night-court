@@ -1,4 +1,5 @@
 import type { Precedent } from '../contracts/index.js';
+import { hasRuleTitle, ruleTitle } from '../sonar/ruleTitles.js';
 import { html, type Child } from './html.js';
 import { duration, link, page, percent } from './layout.js';
 import { docketUrl, prUrl, sonarPrUrl, type LinkConfig } from './links.js';
@@ -28,8 +29,111 @@ function costStat(report: Report): Child {
   const { costUsd, inputTokens, outputTokens } = report.headline;
   const tokens = `${(inputTokens + outputTokens).toLocaleString('en-US')} tokens`;
   return costUsd === null
-    ? stat(tokens.replace(' tokens', ''), 'Model tokens', 'dollar cost not reported')
+    ? stat(tokens.replace(' tokens', ''), 'AI tokens', 'no paid usage reported')
     : stat(`$${costUsd.toFixed(2)}`, 'Cost', tokens);
+}
+
+/** Minutes a person would spend triaging one security issue by hand: read, trace, decide. */
+export const MINUTES_PER_TRIAGE = 15;
+
+const IST_TIME = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+/** `14:05 IST` for an ISO timestamp. */
+export function istTime(iso: string): string {
+  return `${IST_TIME.format(new Date(iso))} IST`;
+}
+
+/** The night in one line: when it ran, for how long, and what it did after the docket. */
+function nightStrip(view: RunView, report: Report, links: LinkConfig): Child {
+  const s = view.stats;
+  const saved = report.headline.casesHeard * MINUTES_PER_TRIAGE;
+  const savedText = saved >= 60 ? duration(saved * 60) : `${saved} min`;
+  return html`<p class="night">
+    The court sat from <strong>${istTime(s.startedAt)}</strong> to
+    <strong>${istTime(s.endedAt)}</strong> (${duration(s.durationSeconds)}, nobody touching it) on
+    SonarQube security issues in <code>${links.repo}</code>.
+    ${
+      s.watchChecks > 0 &&
+      html`After the docket it kept watch: <strong>${s.watchChecks}</strong> SonarQube re-checks.`
+    }
+    ${
+      s.restarts > 0 &&
+      html`It survived <strong>${plural(s.restarts, 'restart')}</strong> and resumed without redoing
+        work.`
+    }
+    That is about <strong>${savedText}</strong> of security triage you did not have to do (at
+    ${MINUTES_PER_TRIAGE} min per issue).
+  </p>`;
+}
+
+/** Each agent's id in the run log, the name people see, and its job. */
+const AGENT_ROLES: readonly (readonly [string, string, string])[] = [
+  ['bailiff', 'Issue Fetcher', 'Fetches the security issues from SonarQube and opens the cases'],
+  [
+    'investigator',
+    'Investigator',
+    'Reads the flagged code, its callers and the rule; builds the case file',
+  ],
+  [
+    'prosecutor',
+    'Prosecutor',
+    'Argues the strongest honest case that it can be exploited, or concedes',
+  ],
+  ['defender', 'Defender', 'Argues why it is safe in this code'],
+  ['judge', 'Judge', 'Weighs both sides and rules EXPLOITABLE, SAFE or UNSURE'],
+  ['fixer', 'Fixer (Tirion)', 'Tirion writes a fix and opens a pull request'],
+  ['verifier', 'Verifier', 'Merges only if the SonarQube quality gate passes'],
+  ['clerk', 'Recorder', 'Files the verdict and the precedent for a human to approve'],
+  ['reporter', 'Reporter', 'Writes this report'],
+];
+
+/** Who worked tonight: every agent, its job, and the model it ran on. */
+function roster(view: RunView): Child {
+  const work = new Map(view.stats.agents.map((a) => [a.agent, a]));
+  const rows = AGENT_ROLES.map(([agent, name, role]) => {
+    const used = work.get(agent);
+    let model = 'code, no AI';
+    if (agent === 'fixer') model = 'Tirion';
+    else if (used !== undefined)
+      model = `${used.models.join(', ')} · ${plural(used.calls, 'call')}`;
+    return html`<tr>
+      <th scope="row">Agent ${name}</th>
+      <td>${role}</td>
+      <td><code>${model}</code></td>
+    </tr>`;
+  });
+  return html`<section id="agents" aria-labelledby="agents-title">
+    <h2 id="agents-title">Who worked tonight</h2>
+    <p class="intro">Omega agents, one job each. Only the Fixer changes code.</p>
+    <table class="roster">
+      <thead>
+        <tr>
+          <th scope="col">Agent</th>
+          <th scope="col">Job</th>
+          <th scope="col">Ran on</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows}
+      </tbody>
+    </table>
+  </section>`;
+}
+
+/** The call to action: what to decide, and how many. */
+function ctaText(report: Report): string {
+  const h = report.headline;
+  const open = h.hungJuries + h.needsHuman;
+  if (h.ruledSafe === 0 && open === 0) return 'See the GitHub docket issue';
+  const parts = [];
+  if (h.ruledSafe > 0) parts.push(`approve ${plural(h.ruledSafe, 'SAFE verdict')}`);
+  if (open > 0) parts.push(`decide ${plural(open, 'open case')}`);
+  return `On GitHub: ${parts.join(', ')} →`;
 }
 
 function statGrid(report: Report): Child {
@@ -79,10 +183,11 @@ function confidence(c: CaseView): Child {
 }
 
 function card(c: CaseView, links: LinkConfig): Child {
+  const named = hasRuleTitle(c.rule);
   return html`<li class="card ${c.outcome}">
     <p class="tag">${OUTCOME_LABELS[c.outcome]}</p>
-    <h3><a href="${c.page}">${c.title}</a></h3>
-    ${meta(c)}
+    <h3><a href="${c.page}">${named ? ruleTitle(c.rule) : c.title}</a></h3>
+    ${named && html`<p class="sonar-says">SonarQube: “${c.title}”</p>`} ${meta(c)}
     <p>${oneLine(c.reasoning, 220)}</p>
     ${confidence(c)} ${proof(c, links)}
   </li>`;
@@ -160,10 +265,13 @@ export function docketPage(view: RunView, report: Report, links: LinkConfig): st
   const body = html`<header class="hero">
       <p class="kicker">Morning docket · ${view.date}</p>
       <h1>${verdictLine(report)}</h1>
-      <p class="pledge">Agents marked nothing safe on their own.</p>
-      <p><a class="cta" href="${docketUrl(links)}">Decide on the GitHub docket issue</a></p>
+      ${nightStrip(view, report, links)}
+      <p class="pledge">
+        Agents marked nothing safe on their own: every SAFE verdict waits for your click.
+      </p>
+      <p><a class="cta" href="${docketUrl(links)}">${ctaText(report)}</a></p>
     </header>
-    ${statGrid(report)} ${sections(view).map((s) => section(s, links))}
+    ${statGrid(report)} ${sections(view).map((s) => section(s, links))} ${roster(view)}
     ${precedentTeaser(view.precedents)}`;
   return page({ title: `Night Court docket ${view.date}`, root: '', sample: report.sample }, body);
 }

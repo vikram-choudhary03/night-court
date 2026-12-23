@@ -44,8 +44,27 @@ describe('watch', () => {
     await expect(watchMain(['--fixture'], deps)).resolves.toBe(0);
     const screen = out.join('\n');
     expect(screen).toContain('NIGHT COURT');
-    expect(screen).toContain('case 5/5');
-    expect(screen).toContain('Progress 5/5 cases');
+    expect(screen).toContain('Court adjourned: 5 of 5 judged');
+    expect(screen).toContain('Progress: 5 of 5 cases done');
+  });
+
+  it('prints a wide screen with the repo and target hours', async () => {
+    const { out, deps } = capture();
+    const args = ['--fixture', '--size', '120x35', '--hours', '6.5', '--repo', 'o/r'];
+    await expect(watchMain(args, deps)).resolves.toBe(0);
+    const screen = out.join('\n');
+    expect(screen).toContain('security issues in o/r');
+    expect(screen).toContain('target 6h 30m');
+    expect(screen).toContain('File');
+  });
+
+  it.each([
+    [['--hours', '0'], '--hours must be a number > 0'],
+    [['--size', 'big'], '--size must look like 120x35'],
+  ])('rejects %o', async (args, message) => {
+    const { err, deps } = capture();
+    await expect(watchMain(args, deps)).resolves.toBe(2);
+    expect(err.join('\n')).toContain(message);
   });
 
   it('prints with --print even on a TTY', async () => {
@@ -93,7 +112,7 @@ describe('watch', () => {
     vi.stubEnv('NIGHT_COURT_RUNS_DIR', root);
     const { out, deps } = capture();
     await expect(watchMain([], deps)).resolves.toBe(0);
-    expect(out.join('\n')).toContain('case 0/4');
+    expect(out.join('\n')).toContain('0/4  cases');
     vi.unstubAllEnvs();
   });
 
@@ -125,7 +144,7 @@ describe('watch', () => {
     const { out, deps } = capture({ live });
     await expect(watchMain([], deps)).resolves.toBe(0);
     expect(tailed).toEqual(['runs/2026-12-21/live-run']);
-    expect(out.join('\n')).toContain('case 0/2');
+    expect(out.join('\n')).toContain('0/2  cases');
   });
 
   it('reports when there is no run to follow', async () => {

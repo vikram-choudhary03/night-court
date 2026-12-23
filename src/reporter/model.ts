@@ -78,6 +78,13 @@ export interface CaseView {
   timeline: { at: string; agent: string; summary: string }[];
 }
 
+/** One agent's work over the night: the models it used and how many model calls it made. */
+export interface AgentWork {
+  agent: string;
+  models: string[];
+  calls: number;
+}
+
 export interface Stats {
   casesOnDocket: number | null;
   durationSeconds: number;
@@ -85,6 +92,13 @@ export interface Stats {
   inputTokens: number;
   outputTokens: number;
   restarts: number;
+  /** First and last event of the run (ISO timestamps). */
+  startedAt: string;
+  endedAt: string;
+  /** Keep-watch polls of SonarQube after the docket was done. */
+  watchChecks: number;
+  /** Agents that called a model, in the order they first did. */
+  agents: AgentWork[];
 }
 
 export interface RunView {
@@ -257,6 +271,23 @@ function costUsd(events: readonly CourtEvent[]): number | null {
   return Math.round(reported.reduce((sum, usd) => sum + usd, 0) * 100) / 100;
 }
 
+function agentWork(events: readonly CourtEvent[]): AgentWork[] {
+  const byAgent = new Map<string, AgentWork>();
+  for (const event of events) {
+    if (event.type !== 'cost') continue;
+    const cost = CostDataSchema.safeParse(event.data);
+    if (!cost.success) continue;
+    const work = byAgent.get(event.agent) ?? { agent: event.agent, models: [], calls: 0 };
+    const model = clean(cost.data.model);
+    byAgent.set(event.agent, {
+      ...work,
+      models: work.models.includes(model) ? work.models : [...work.models, model],
+      calls: work.calls + 1,
+    });
+  }
+  return [...byAgent.values()];
+}
+
 function statsOf(events: readonly CourtEvent[]): Stats {
   const times = events.map((e) => Date.parse(e.ts));
   const totals = tallyCosts(events);
@@ -270,6 +301,10 @@ function statsOf(events: readonly CourtEvent[]): Stats {
     outputTokens: totals.outputTokens,
     // A hard kill may leave no crash line, only the resume that followed it.
     restarts: crashes === 0 && resumed ? 1 : crashes,
+    startedAt: new Date(Math.min(...times)).toISOString(),
+    endedAt: new Date(Math.max(...times)).toISOString(),
+    watchChecks: events.filter((e) => e.type === 'heartbeat' && e.caseId === undefined).length,
+    agents: agentWork(events),
   };
 }
 

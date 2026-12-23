@@ -24,8 +24,9 @@ exports[`fixture run > renders the pages as recorded > case 1`] = `
           <a href="../precedents.html">Precedents</a>
         </nav>
         <main><header class="hero">
-      <p class="kicker">case-1 · python:S4790 · src/streamlink/stream/hls/cache.py:42</p>
-      <h1>MD5 used as a cache key in the HLS segment cache</h1>
+      <p class="kicker">HIGH · python:S4790 · src/streamlink/stream/hls/cache.py:42</p>
+      <h1>Weak hash (MD5/SHA-1)</h1>
+      <p class="sonar-says">SonarQube: “MD5 used as a cache key in the HLS segment cache”</p>
       <p class="tag safe">Ruled safe</p>
     </header>
     <section aria-labelledby="ruling-title" class="card safe">
@@ -95,28 +96,28 @@ exports[`fixture run > renders the pages as recorded > case 1`] = `
       <h2 id="timeline-title">Court minutes</h2>
       <ol class="timeline">
         <li>
-              <time datetime="2026-12-21T22:00:02.000Z">22:00:02 UTC</time>
+              <time datetime="2026-12-21T22:00:02.000Z">03:30 IST</time>
               <strong>bailiff</strong> MD5 used as a cache key in the HLS segment cache
             </li><li>
-              <time datetime="2026-12-21T22:00:13.000Z">22:00:13 UTC</time>
+              <time datetime="2026-12-21T22:00:13.000Z">03:30 IST</time>
               <strong>investigator</strong> Investigating
             </li><li>
-              <time datetime="2026-12-21T22:00:53.000Z">22:00:53 UTC</time>
+              <time datetime="2026-12-21T22:00:53.000Z">03:30 IST</time>
               <strong>investigator</strong> Case file ready: callers, data flow and git history collected
             </li><li>
-              <time datetime="2026-12-21T22:00:56.000Z">22:00:56 UTC</time>
+              <time datetime="2026-12-21T22:00:56.000Z">03:30 IST</time>
               <strong>prosecutor</strong> Arguing
             </li><li>
-              <time datetime="2026-12-21T22:01:31.000Z">22:01:31 UTC</time>
+              <time datetime="2026-12-21T22:01:31.000Z">03:31 IST</time>
               <strong>prosecutor</strong> The digest is computed with MD5, a broken hash, on attacker-influenced URLs.
             </li><li>
-              <time datetime="2026-12-21T22:01:35.000Z">22:01:35 UTC</time>
+              <time datetime="2026-12-21T22:01:35.000Z">03:31 IST</time>
               <strong>defender</strong> The digest only names cache files; no security decision depends on it and collisions just miss the cache.
             </li><li>
-              <time datetime="2026-12-21T22:01:39.000Z">22:01:39 UTC</time>
+              <time datetime="2026-12-21T22:01:39.000Z">03:31 IST</time>
               <strong>judge</strong> Deliberating
             </li><li>
-              <time datetime="2026-12-21T22:02:04.000Z">22:02:04 UTC</time>
+              <time datetime="2026-12-21T22:02:04.000Z">03:32 IST</time>
               <strong>judge</strong> MD5 here is a cache key, not a security control. Held for a human to accept.
             </li>
       </ol>
@@ -155,8 +156,20 @@ exports[`fixture run > renders the pages as recorded > index 1`] = `
         <main><header class="hero">
       <p class="kicker">Morning docket · 2026-12-22</p>
       <h1>2 fixes merged, 3 cases waiting for you.</h1>
-      <p class="pledge">Agents marked nothing safe on their own.</p>
-      <p><a class="cta" href="https://github.com/vikram-choudhary03/night-court/issues?q=is%3Aissue+docket">Decide on the GitHub docket issue</a></p>
+      <p class="night">
+    The court sat from <strong>03:30 IST</strong> to
+    <strong>03:48 IST</strong> (19m, nobody touching it) on
+    SonarQube security issues in <code>vikram-choudhary03/streamlink</code>.
+    
+    It survived <strong>1 restart</strong> and resumed without redoing
+        work.
+    That is about <strong>1h 15m</strong> of security triage you did not have to do (at
+    15 min per issue).
+  </p>
+      <p class="pledge">
+        Agents marked nothing safe on their own: every SAFE verdict waits for your click.
+      </p>
+      <p><a class="cta" href="https://github.com/vikram-choudhary03/night-court/issues?q=is%3Aissue+docket">On GitHub: approve 2 SAFE verdicts, decide 1 open case →</a></p>
     </header>
     <dl class="stats">
     <div class="stat">
@@ -193,8 +206,8 @@ exports[`fixture run > renders the pages as recorded > index 1`] = `
     <ul class="cards">
           <li class="card fixed">
     <p class="tag">Fixed</p>
-    <h3><a href="case/case-2.html">Plain HTTP request to an external playlist host</a></h3>
-    <p class="meta">
+    <h3><a href="case/case-2.html">Unencrypted http:// link</a></h3>
+    <p class="sonar-says">SonarQube: “Plain HTTP request to an external playlist host”</p> <p class="meta">
     <code>python:S5332</code>
     <span>HIGH</span>
     <code>src/streamlink/plugins/playlist.py:88</code>
@@ -206,8 +219,8 @@ exports[`fixture run > renders the pages as recorded > index 1`] = `
   </p>
   </li><li class="card fixed">
     <p class="tag">Fixed</p>
-    <h3><a href="case/case-3.html">random.random() seeds a session nonce</a></h3>
-    <p class="meta">
+    <h3><a href="case/case-3.html">Predictable random numbers</a></h3>
+    <p class="sonar-says">SonarQube: “random.random() seeds a session nonce”</p> <p class="meta">
     <code>python:S2245</code>
     <span>HIGH</span>
     <code>src/streamlink/session/nonce.py:17</code>
@@ -225,8 +238,8 @@ exports[`fixture run > renders the pages as recorded > index 1`] = `
     <ul class="cards">
           <li class="card hung">
     <p class="tag">Hung jury</p>
-    <h3><a href="case/case-4.html">TLS context allows protocol downgrade</a></h3>
-    <p class="meta">
+    <h3><a href="case/case-4.html">Weak TLS/SSL protocol</a></h3>
+    <p class="sonar-says">SonarQube: “TLS context allows protocol downgrade”</p> <p class="meta">
     <code>python:S4423</code>
     <span>HIGH</span>
     <code>src/streamlink/session/http.py:131</code>
@@ -241,8 +254,8 @@ exports[`fixture run > renders the pages as recorded > index 1`] = `
     <ul class="cards">
           <li class="card safe">
     <p class="tag">Ruled safe</p>
-    <h3><a href="case/case-1.html">MD5 used as a cache key in the HLS segment cache</a></h3>
-    <p class="meta">
+    <h3><a href="case/case-1.html">Weak hash (MD5/SHA-1)</a></h3>
+    <p class="sonar-says">SonarQube: “MD5 used as a cache key in the HLS segment cache”</p> <p class="meta">
     <code>python:S4790</code>
     <span>HIGH</span>
     <code>src/streamlink/stream/hls/cache.py:42</code>
@@ -253,8 +266,8 @@ exports[`fixture run > renders the pages as recorded > index 1`] = `
   </p> 
   </li><li class="card safe">
     <p class="tag">Ruled safe</p>
-    <h3><a href="case/case-5.html">Plain HTTP request to 127.0.0.1 in the test server</a></h3>
-    <p class="meta">
+    <h3><a href="case/case-5.html">Unencrypted http:// link</a></h3>
+    <p class="sonar-says">SonarQube: “Plain HTTP request to 127.0.0.1 in the test server”</p> <p class="meta">
     <code>python:S5332</code>
     <span>HIGH</span>
     <code>tests/testserver.py:23</code>
@@ -265,6 +278,57 @@ exports[`fixture run > renders the pages as recorded > index 1`] = `
   </p> 
   </li>
         </ul>
+  </section> <section id="agents" aria-labelledby="agents-title">
+    <h2 id="agents-title">Who worked tonight</h2>
+    <p class="intro">Omega agents, one job each. Only the Fixer changes code.</p>
+    <table class="roster">
+      <thead>
+        <tr>
+          <th scope="col">Agent</th>
+          <th scope="col">Job</th>
+          <th scope="col">Ran on</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+      <th scope="row">Agent Issue Fetcher</th>
+      <td>Fetches the security issues from SonarQube and opens the cases</td>
+      <td><code>code, no AI</code></td>
+    </tr><tr>
+      <th scope="row">Agent Investigator</th>
+      <td>Reads the flagged code, its callers and the rule; builds the case file</td>
+      <td><code>claude-sonnet-5-5 · 4 calls</code></td>
+    </tr><tr>
+      <th scope="row">Agent Prosecutor</th>
+      <td>Argues the strongest honest case that it can be exploited, or concedes</td>
+      <td><code>claude-sonnet-5-5 · 5 calls</code></td>
+    </tr><tr>
+      <th scope="row">Agent Defender</th>
+      <td>Argues why it is safe in this code</td>
+      <td><code>claude-sonnet-5-5 · 4 calls</code></td>
+    </tr><tr>
+      <th scope="row">Agent Judge</th>
+      <td>Weighs both sides and rules EXPLOITABLE, SAFE or UNSURE</td>
+      <td><code>claude-sonnet-5-5 · 5 calls</code></td>
+    </tr><tr>
+      <th scope="row">Agent Fixer (Tirion)</th>
+      <td>Tirion writes a fix and opens a pull request</td>
+      <td><code>Tirion</code></td>
+    </tr><tr>
+      <th scope="row">Agent Verifier</th>
+      <td>Merges only if the SonarQube quality gate passes</td>
+      <td><code>code, no AI</code></td>
+    </tr><tr>
+      <th scope="row">Agent Recorder</th>
+      <td>Files the verdict and the precedent for a human to approve</td>
+      <td><code>code, no AI</code></td>
+    </tr><tr>
+      <th scope="row">Agent Reporter</th>
+      <td>Writes this report</td>
+      <td><code>code, no AI</code></td>
+    </tr>
+      </tbody>
+    </table>
   </section>
     <section id="precedents" aria-labelledby="precedents-title">
     <h2 id="precedents-title">Precedents <span class="count">2</span></h2>
