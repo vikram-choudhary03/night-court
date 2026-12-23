@@ -14,7 +14,7 @@ function code(snippet: Snippet | null): Child {
 }
 
 function argument(a: ArgumentView): Child {
-  const title = a.side === 'prosecution' ? '⚔️ Prosecution' : '🛡️ Defence';
+  const title = a.side === 'prosecution' ? 'Prosecution' : 'Defence';
   return html`<article class="side ${a.side}">
     <h3>${title}</h3>
     <ul>
@@ -33,8 +33,8 @@ function fact(label: string, value: Child): Child {
 }
 
 function ruling(c: CaseView): Child {
-  return html`<section aria-labelledby="ruling-title" class="card ${c.outcome}">
-    <h2 id="ruling-title">⚖️ Ruling</h2>
+  return html`<section aria-labelledby="ruling-title" class="ruling ${c.outcome}">
+    <h2 id="ruling-title">Ruling</h2>
     <dl class="facts">
       ${fact('Outcome', OUTCOME_LABELS[c.outcome])} ${fact('Verdict', c.verdict ?? 'not reached')}
       ${fact('Confidence', c.confidence === null ? 'not recorded' : percent(c.confidence))}
@@ -80,7 +80,7 @@ function evidence(c: CaseView): Child {
     (item) => item.snippet !== null && item.snippet.code === c.flagged?.code,
   );
   return html`<section aria-labelledby="evidence-title">
-    <h2 id="evidence-title">🔍 Evidence</h2>
+    <h2 id="evidence-title">Evidence</h2>
     ${!flaggedAgain && code(c.flagged)}
     ${
       items.length === 0
@@ -93,15 +93,19 @@ function evidence(c: CaseView): Child {
 }
 
 export function casePage(view: RunView, c: CaseView, config: LinkConfig, sample: boolean): string {
-  const where = c.file === null ? '' : ` · ${c.file}${c.line === null ? '' : `:${c.line}`}`;
+  const where = c.file === null ? null : `${c.file}${c.line === null ? '' : `:${c.line}`}`;
   const sides =
     c.arguments.length === 0
       ? html`<p class="empty">No arguments were recorded.</p>`
       : html`<div class="sides">${c.arguments.map(argument)}</div>`;
   const named = hasRuleTitle(c.rule);
-  const body = html`<header class="hero">
-      <p class="kicker">${c.severity ?? 'Security issue'} · ${c.rule}${where}</p>
+  const body = html`<header class="hero case-hero">
       <h1>${named ? ruleTitle(c.rule) : c.title}</h1>
+      <p class="case-where">
+        ${c.severity ?? 'Security issue'} · <code>${c.rule}</code>${
+          where !== null && html` · <code>${where}</code>`
+        }
+      </p>
       ${named && html`<p class="sonar-says">SonarQube: “${c.title}”</p>`}
       <p class="tag ${c.outcome}">${OUTCOME_LABELS[c.outcome]}</p>
     </header>
@@ -123,5 +127,8 @@ export function casePage(view: RunView, c: CaseView, config: LinkConfig, sample:
         )}
       </ol>
     </section>`;
-  return page({ title: `${c.id}: ${c.title} · ${view.date}`, root: '../', sample }, body);
+  return page(
+    { title: `${c.id}: ${c.title} · ${view.date}`, root: '../', sample, date: view.date },
+    body,
+  );
 }

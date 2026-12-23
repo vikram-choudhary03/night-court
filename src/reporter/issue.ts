@@ -74,6 +74,99 @@ function boxLine(verdict: SafeVerdict & { sonarIssueKey: string }): string {
   );
 }
 
+/** "6h 06m": hours and zero-padded minutes, or just minutes under an hour. */
+export function clock(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  const h = Math.floor(minutes / 60);
+  if (h === 0) return `${minutes}m`;
+  return `${h}h ${String(minutes % 60).padStart(2, '0')}m`;
+}
+
+/** Trouble kinds that are a model failing to answer, which the court rides out. */
+const OUTAGE_KINDS = new Set(['model_busy', 'quota']);
+
+/**
+ * The night as a short forecast, in plain text (not escaped): every surface (issue, Slack,
+ * Discord) tells the same story and escapes it for its own markup.
+ */
+export interface MorningStory {
+  /** "clear, 3 fixed overnight" / "overcast, no fixes, 19 need you". */
+  sky: string;
+  fixed: number;
+  ruledSafe: number;
+  needsYou: number;
+  /** "Awake 4h 04m (offline 1h 21m, resumed from checkpoint) · 30 model outages survived". */
+  awake: string;
+  /** Worst first. */
+  troubles: { title: string; handled: string }[];
+}
+
+export function morningStory(report: Report): MorningStory {
+  const h = report.headline;
+  const needsYou = h.hungJuries + h.needsHuman;
+  const fixed = h.fixesMerged;
+  let sky: string;
+  if (fixed > 0) {
+    sky =
+      needsYou > 0
+        ? `${fixed} fixed overnight, ${needsYou} need you`
+        : `clear, ${fixed} fixed overnight`;
+  } else {
+    sky = needsYou > 0 ? `overcast, no fixes, ${needsYou} need you` : 'clear, nothing needs you';
+  }
+  const offline =
+    h.downSeconds > 0
+      ? ` (offline ${clock(h.downSeconds)}${h.restarts > 0 ? ', resumed from checkpoint' : ''})`
+      : '';
+  const outages = report.troubles
+    .filter((t) => OUTAGE_KINDS.has(t.kind))
+    .reduce((sum, t) => sum + t.count, 0);
+  const awake = [
+    `Awake ${clock(Math.max(0, h.durationSeconds - h.downSeconds))}${offline}`,
+    ...(outages > 0 ? [`${outages} model outage${outages === 1 ? '' : 's'} survived`] : []),
+  ].join(' · ');
+  const troubles = report.troubles.map((t) => ({
+    title: oneLine(t.title, 300).replace(/[.。]$/, ''),
+    handled: oneLine(t.handled, 300),
+  }));
+  return { sky, fixed, ruledSafe: h.ruledSafe, needsYou, awake, troubles };
+}
+
+/** At most this many "what went wrong" lines in the issue; the docket site has them all. */
+const MAX_ISSUE_TROUBLES = 5;
+
+/** The night in a few lines, above the checkboxes: the forecast and what went wrong. */
+export function morningSummary(report: Report, repo?: string): string[] {
+  const story = morningStory(report);
+  const where = repo === undefined ? '' : ` for ${inert(repo)}`;
+  const lines = [
+    `**Good morning. Overnight forecast${where}: ${inert(story.sky)}.**`,
+    '',
+    `- Fixed: ${story.fixed} · Ruled safe: ${story.ruledSafe} (tick to accept below) · ` +
+      `Needs you: ${story.needsYou}`,
+    `- ${inert(story.awake)} · ${report.headline.agentsMarkedSafe} findings closed by an agent`,
+    '',
+  ];
+  if (story.troubles.length === 0) {
+    return [...lines, '**What went wrong:** nothing. We checked.', ''];
+  }
+  const shown = story.troubles.slice(0, MAX_ISSUE_TROUBLES);
+  const more = story.troubles.length - shown.length;
+  return [
+    ...lines,
+    '**What went wrong**',
+    ...shown.map((t) => `- ⚠ ${inert(t.title)} — ${inert(t.handled)}`),
+    ...(more > 0 ? [`- …and ${more} more on the docket site`] : []),
+    '',
+  ];
+}
+
+/** "owner_repo" (SonarCloud's default key) as "owner/repo"; GitHub owners never hold "_". */
+function repoFromSonarKey(sonarProject: string): string {
+  const match = /^([A-Za-z0-9-]+)_([\w.-]+)$/.exec(sonarProject);
+  return match === null ? sonarProject : `${match[1] ?? ''}/${match[2] ?? ''}`;
+}
+
 export function renderDocketIssue(
   report: Report,
   sonarProject: string,
@@ -82,8 +175,9 @@ export function renderDocketIssue(
   const lines = [
     `<!-- night-court:docket v1 project=${sonarProject} date=${report.date} -->`,
     ...(report.sample ? ['> **Sample data** — not a real night.', ''] : []),
-    `The court ruled these findings SAFE. Tick a box to accept the issue in SonarQube ` +
-      `(\`${sonarProject}\`). Only people with write access count. Unticking does not undo.`,
+    ...morningSummary(report, repoFromSonarKey(sonarProject)),
+    `**Ruled safe: tick a box to accept it in SonarQube** (\`${sonarProject}\`). ` +
+      `Only people with write access count. Unticking does not undo.`,
     '',
   ];
   let size = lines.join('\n').length;

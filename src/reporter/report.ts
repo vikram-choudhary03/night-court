@@ -32,6 +32,7 @@ export function buildReport(view: RunView, links: LinkConfig, sample: boolean): 
     docketUrl: docketUrl(links),
     headline: {
       ...view.stats,
+      downSeconds: view.night.downSeconds,
       casesHeard: view.cases.length,
       fixesMerged: fixed.length,
       ruledSafe: safe.length,
@@ -51,6 +52,12 @@ export function buildReport(view: RunView, links: LinkConfig, sample: boolean): 
       prNumber: c.mergedPr,
       prUrl: c.mergedPr === null ? null : prUrl(links, c.mergedPr),
       sonarUrl: c.mergedPr === null ? null : sonarPrUrl(links, c.mergedPr),
+    })),
+    troubles: view.night.troubles.map((t) => ({
+      kind: t.kind,
+      count: t.count,
+      title: oneLine(t.title, 400),
+      handled: oneLine(t.handled, 400),
     })),
   });
 }

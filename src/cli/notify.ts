@@ -74,11 +74,14 @@ export async function notifyMain(
     return 2;
   }
   try {
-    const channels = readChannels(deps.env ?? process.env);
+    const env = deps.env ?? process.env;
+    const channels = readChannels(env);
     const report = await readReport(resolve(values.report));
+    const repo = env['TARGET_GH_REPO'];
     const outcomes = await notifyAll(report, {
       channels,
       issueUrl: issueUrl?.success === true ? issueUrl.data : undefined,
+      ...(repo === undefined || repo === '' ? {} : { repo }),
       dryRun: values['dry-run'],
       fetchFn: deps.fetchFn,
     });

@@ -53,6 +53,11 @@ describe('renderDocketIssue', () => {
     const { title, body } = render([verdict()]);
     expect(title).toBe('⚖️ Docket: night of 2026-12-21');
     expect(body).toContain(
+      '**Good morning. Overnight forecast for owner/project: clear, nothing needs you.**',
+    );
+    expect(body).toContain('- Fixed: 0 · Ruled safe: 1 (tick to accept below) · Needs you: 0');
+    expect(body.indexOf('<!-- night-court:docket v1')).toBe(0);
+    expect(body).toContain(
       '- [ ] #case-K1 python:S4790 src/cache.py — md5 is only a cache key (conf 0.90) <!-- nc:case=case-K1',
     );
   });

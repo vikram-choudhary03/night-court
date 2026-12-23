@@ -77,7 +77,7 @@ describe('fixture run', () => {
       expect(text).not.toContain('<script');
       expect(text).not.toContain('Sample data');
       for (const [, href] of text.matchAll(/href="([^"]*)"/g)) {
-        expect(href).toMatch(/^(?:https:\/\/|(?:\.\.\/|case\/)?[\w-]+\.(?:html|css)$)/);
+        expect(href).toMatch(/^(?:https:\/\/|#[\w-]+$|(?:\.\.\/|case\/)?[\w-]+\.(?:html|css)$)/);
       }
     }
   });
@@ -165,11 +165,11 @@ describe('events without a case store', () => {
       ['b', 'unknown rule', ''],
     ]);
     const page = await read('index.html');
-    expect(page).toContain('0 fixes merged, 2 cases waiting for you.');
-    expect(page).toContain('no paid usage reported');
-    expect(page).toContain('On GitHub: decide 2 open cases →');
-    expect(page).toContain('about <strong>30 min</strong> of security triage');
-    expect(page).toContain('No precedents yet.');
+    expect(page).toContain('<span class="sky">Overcast.</span>');
+    expect(page).toContain('No fixes, 2 need you.');
+    expect(page).toContain('AI tokens');
+    expect(page).toContain('Review 2 on GitHub');
+    expect(page).toContain('0 findings closed by an agent');
     expect(await read('precedents.html')).toContain('No precedents yet.');
   });
 
@@ -182,7 +182,10 @@ describe('events without a case store', () => {
       dir,
     );
     expect(report.fixed[0]?.prNumber).toBe(3);
-    expect(await read('index.html')).toContain('1 fix merged. Nothing is waiting for you.');
+    const page = await read('index.html');
+    expect(page).toContain('<span class="sky">Clear.</span>');
+    expect(page).toContain('1 fixed overnight.');
+    expect(page).toContain('PR #3 merged');
   });
 
   it('refuses an empty run', async () => {
@@ -251,21 +254,20 @@ describe('morning report story', () => {
       dir,
     );
     const page = await read('index.html');
-    expect(page).toContain('<strong>13:30 IST</strong>');
-    expect(page).toContain('<strong>20:00 IST</strong>');
-    expect(page).toContain('<strong>1</strong> SonarQube re-checks');
-    expect(page).toContain('<strong>1 restart</strong>');
-    expect(page).toContain('On GitHub: approve 1 SAFE verdict →');
+    expect(page).toContain('13:30–20:00 IST');
+    expect(page).toContain('1 keep-watch check');
+    expect(page).toContain('1 restart, resumed from checkpoint');
+    expect(page).toContain('Review 1 on GitHub');
     expect(page).toContain('Weak hash (MD5/SHA-1)');
-    expect(page).toContain('SonarQube: “');
-    expect(page).toContain('<code>g-pro, g-lite · 3 calls</code>');
-    expect(page).toContain('<code>Tirion</code>');
-    const casePage = (await readdir(join(dir, 'case')))[0] ?? '';
-    expect(await read(join('case', casePage))).toContain('IST</time>');
+    expect(page).toContain('<dd>g-pro, g-lite · 3 calls</dd>');
+    expect(page).toContain('<dd>Tirion</dd>');
+    const casePage = await read(join('case', (await readdir(join(dir, 'case')))[0] ?? ''));
+    expect(casePage).toContain('IST</time>');
+    expect(casePage).toContain('SonarQube: “');
   });
 
   it('points to the docket issue when nothing waits', async () => {
     await generateReport(inputs([event('run.started', { data: { totalCases: 0 } })]), dir);
-    expect(await read('index.html')).toContain('See the GitHub docket issue');
+    expect(await read('index.html')).toContain('Open the docket on GitHub');
   });
 });
