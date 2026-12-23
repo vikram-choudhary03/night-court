@@ -291,39 +291,39 @@ exports[`fixture run > renders the pages as recorded > index 1`] = `
       </thead>
       <tbody>
         <tr>
-      <th scope="row">Bailiff</th>
+      <th scope="row">Agent Issue Fetcher</th>
       <td>Fetches the security issues from SonarQube and opens the cases</td>
       <td><code>code, no AI</code></td>
     </tr><tr>
-      <th scope="row">Investigator</th>
+      <th scope="row">Agent Investigator</th>
       <td>Reads the flagged code, its callers and the rule; builds the case file</td>
       <td><code>claude-sonnet-5-5 · 4 calls</code></td>
     </tr><tr>
-      <th scope="row">Prosecutor</th>
+      <th scope="row">Agent Prosecutor</th>
       <td>Argues the strongest honest case that it can be exploited, or concedes</td>
       <td><code>claude-sonnet-5-5 · 5 calls</code></td>
     </tr><tr>
-      <th scope="row">Defender</th>
+      <th scope="row">Agent Defender</th>
       <td>Argues why it is safe in this code</td>
       <td><code>claude-sonnet-5-5 · 4 calls</code></td>
     </tr><tr>
-      <th scope="row">Judge</th>
+      <th scope="row">Agent Judge</th>
       <td>Weighs both sides and rules EXPLOITABLE, SAFE or UNSURE</td>
       <td><code>claude-sonnet-5-5 · 5 calls</code></td>
     </tr><tr>
-      <th scope="row">Fixer</th>
+      <th scope="row">Agent Fixer (Tirion)</th>
       <td>Tirion writes a fix and opens a pull request</td>
       <td><code>Tirion</code></td>
     </tr><tr>
-      <th scope="row">Verifier</th>
+      <th scope="row">Agent Verifier</th>
       <td>Merges only if the SonarQube quality gate passes</td>
       <td><code>code, no AI</code></td>
     </tr><tr>
-      <th scope="row">Clerk</th>
-      <td>Files the verdict and the precedent</td>
+      <th scope="row">Agent Recorder</th>
+      <td>Files the verdict and the precedent for a human to approve</td>
       <td><code>code, no AI</code></td>
     </tr><tr>
-      <th scope="row">Reporter</th>
+      <th scope="row">Agent Reporter</th>
       <td>Writes this report</td>
       <td><code>code, no AI</code></td>
     </tr>

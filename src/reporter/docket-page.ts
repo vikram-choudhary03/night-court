@@ -71,29 +71,38 @@ function nightStrip(view: RunView, report: Report, links: LinkConfig): Child {
   </p>`;
 }
 
-const AGENT_ROLES: Readonly<Record<string, string>> = {
-  bailiff: 'Fetches the security issues from SonarQube and opens the cases',
-  investigator: 'Reads the flagged code, its callers and the rule; builds the case file',
-  prosecutor: 'Argues the strongest honest case that it can be exploited, or concedes',
-  defender: 'Argues why it is safe in this code',
-  judge: 'Weighs both sides and rules EXPLOITABLE, SAFE or UNSURE',
-  fixer: 'Tirion writes a fix and opens a pull request',
-  verifier: 'Merges only if the SonarQube quality gate passes',
-  clerk: 'Files the verdict and the precedent',
-  reporter: 'Writes this report',
-};
+/** Each agent's id in the run log, the name people see, and its job. */
+const AGENT_ROLES: readonly (readonly [string, string, string])[] = [
+  ['bailiff', 'Issue Fetcher', 'Fetches the security issues from SonarQube and opens the cases'],
+  [
+    'investigator',
+    'Investigator',
+    'Reads the flagged code, its callers and the rule; builds the case file',
+  ],
+  [
+    'prosecutor',
+    'Prosecutor',
+    'Argues the strongest honest case that it can be exploited, or concedes',
+  ],
+  ['defender', 'Defender', 'Argues why it is safe in this code'],
+  ['judge', 'Judge', 'Weighs both sides and rules EXPLOITABLE, SAFE or UNSURE'],
+  ['fixer', 'Fixer (Tirion)', 'Tirion writes a fix and opens a pull request'],
+  ['verifier', 'Verifier', 'Merges only if the SonarQube quality gate passes'],
+  ['clerk', 'Recorder', 'Files the verdict and the precedent for a human to approve'],
+  ['reporter', 'Reporter', 'Writes this report'],
+];
 
 /** Who worked tonight: every agent, its job, and the model it ran on. */
 function roster(view: RunView): Child {
   const work = new Map(view.stats.agents.map((a) => [a.agent, a]));
-  const rows = Object.entries(AGENT_ROLES).map(([agent, role]) => {
+  const rows = AGENT_ROLES.map(([agent, name, role]) => {
     const used = work.get(agent);
     let model = 'code, no AI';
     if (agent === 'fixer') model = 'Tirion';
     else if (used !== undefined)
       model = `${used.models.join(', ')} · ${plural(used.calls, 'call')}`;
     return html`<tr>
-      <th scope="row">${agent[0]?.toUpperCase()}${agent.slice(1)}</th>
+      <th scope="row">Agent ${name}</th>
       <td>${role}</td>
       <td><code>${model}</code></td>
     </tr>`;

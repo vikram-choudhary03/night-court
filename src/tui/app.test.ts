@@ -3,7 +3,14 @@ import { readFileSync } from 'node:fs';
 import { createTestTui } from '@json-render/tui';
 import { describe, expect, it } from 'vitest';
 import { parseCourtEventLine, type CourtEvent } from '../contracts/index.js';
-import { SCREEN_COLUMNS, SCREEN_ROWS, isQuitKey, renderScreen, startTerminalView } from './app.js';
+import {
+  SCREEN_COLUMNS,
+  SCREEN_ROWS,
+  browseKey,
+  isQuitKey,
+  renderScreen,
+  startTerminalView,
+} from './app.js';
 import { FIXTURE_EVENTS_PATH } from './source.js';
 import { buildSpec } from './spec.js';
 import { initialViewState, markAdjourned, reduceCourtEvent, type ViewState } from './state.js';
@@ -121,8 +128,25 @@ describe('startTerminalView', () => {
     const { host, input, written } = start();
     host.show(upTo((event) => event.type === 'case.opened'));
     await new Promise((resolve) => setImmediate(resolve));
-    expect(written.join('')).toContain('python:S4790');
+    expect(written.join('')).toContain('Weak hash (MD5/SHA-1)');
     input.emit('data', Buffer.from('x'));
+    input.emit('data', Buffer.from('q'));
+    await expect(host.done()).resolves.toBe(0);
+  });
+
+  it('browses earlier cases with the arrow keys and follows live again on f', async () => {
+    const { host, input, written } = start();
+    host.show(upTo((event) => event.type === 'run.finished'));
+    await new Promise((resolve) => setImmediate(resolve));
+    written.length = 0;
+    input.emit('data', Buffer.from('\u001b[A'));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(written.join('')).toContain('Case ');
+    written.length = 0;
+    input.emit('data', Buffer.from('j'));
+    input.emit('data', Buffer.from('f'));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(written.join('')).toContain('Now in court');
     input.emit('data', Buffer.from('q'));
     await expect(host.done()).resolves.toBe(0);
   });
@@ -131,5 +155,40 @@ describe('startTerminalView', () => {
     const { host } = start();
     host.stop();
     await expect(host.done()).resolves.toBe(0);
+  });
+});
+
+describe('browseKey', () => {
+  const view = {
+    ...initialViewState,
+    docket: [
+      {
+        caseId: 'a',
+        rule: 'r',
+        status: 'needs_human' as const,
+        appeals: 0,
+        transcript: [],
+        severity: 'HIGH',
+      },
+      {
+        caseId: 'b',
+        rule: 'r',
+        status: 'needs_human' as const,
+        appeals: 0,
+        transcript: [],
+        severity: 'LOW',
+      },
+    ],
+    currentCaseId: 'b',
+  };
+  it('walks the docket with arrows or j/k and follows live on f, l or Home', () => {
+    expect(browseKey({ text: '', name: 'up' }, view, undefined)).toEqual({ selected: 'a' });
+    expect(browseKey({ text: 'k', name: 'k' }, view, 'a')).toEqual({ selected: 'a' });
+    expect(browseKey({ text: '', name: 'down' }, view, 'a')).toEqual({ selected: 'b' });
+    expect(browseKey({ text: 'j', name: 'j' }, view, 'b')).toEqual({ selected: 'b' });
+    expect(browseKey({ text: 'f', name: 'f' }, view, 'a')).toEqual({ selected: undefined });
+    expect(browseKey({ text: 'l', name: 'l' }, view, 'a')).toEqual({ selected: undefined });
+    expect(browseKey({ text: '', name: 'home' }, view, 'a')).toEqual({ selected: undefined });
+    expect(browseKey({ text: 'x', name: 'x' }, view, 'a')).toBeUndefined();
   });
 });

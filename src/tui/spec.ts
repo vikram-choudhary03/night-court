@@ -27,6 +27,8 @@ export interface ViewContext {
   readonly columns?: number;
   /** Terminal height; tall screens also get the agents panel. */
   readonly rows?: number;
+  /** A case the viewer picked with the arrow keys; unset follows the case in court. */
+  readonly selectedCaseId?: string;
 }
 
 const BANNER_TONES = { info: 'primary', warn: 'destructive', done: 'success' } as const;
@@ -143,11 +145,6 @@ export function tally(state: ViewState): Tally {
   };
 }
 
-function titleText(context: ViewContext): string {
-  const where = context.repo ? ` in ${context.repo}` : '';
-  return `NIGHT COURT  ·  AI agents judge SonarQube security issues${where}`;
-}
-
 function docketDone(state: ViewState): boolean {
   return state.docket.length > 0 && closedCount(state) === totalCount(state);
 }
@@ -186,7 +183,7 @@ function statusLine(state: ViewState): { content: string; tone: string } {
 }
 
 const STEPPER: readonly { step: CaseStep; label: string }[] = [
-  { step: 'intake', label: 'Bailiff' },
+  { step: 'intake', label: 'Issue Fetcher' },
   { step: 'investigate', label: 'Investigator' },
   { step: 'argue', label: 'Arguments' },
   { step: 'judge', label: 'Judge' },
@@ -194,22 +191,36 @@ const STEPPER: readonly { step: CaseStep; label: string }[] = [
   { step: 'verify', label: 'SonarQube gate' },
 ];
 
-/** `Bailiff ✓ → Investigator ✓ → … → Judge … → Tirion fix ·`: where the case is in the court. */
-export function stepperText(entry: DocketEntry): string {
+/** One step of a case and how far it got. */
+export interface StepPart {
+  readonly text: string;
+  readonly state: 'done' | 'now' | 'paused' | 'todo' | 'note';
+}
+
+/** Each step of the case and how far it got: done, now, paused or still to come. */
+export function stepperParts(entry: DocketEntry): StepPart[] {
   const at = STEPPER.findIndex((s) => s.step === entry.step);
   const noFix = entry.verdict !== undefined && entry.verdict !== 'EXPLOITABLE';
   const done = FINAL_STATUSES.has(entry.status) && !isPaused(entry);
   const parts = STEPPER.filter(({ step }) => !(noFix && (step === 'fix' || step === 'verify'))).map(
-    ({ label }) => {
+    ({ label }): StepPart => {
       const index = STEPPER.findIndex((s) => s.label === label);
-      if (isPaused(entry) && index === at) return `${label} ✗ paused`;
-      if (done || index < at) return `${label} ✓`;
-      if (index === at) return `${label} …`;
-      return `${label} ·`;
+      if (isPaused(entry) && index === at)
+        return { text: `${label} ✗ paused`, state: 'paused' as const };
+      if (done || index < at) return { text: `${label} ✓`, state: 'done' as const };
+      if (index === at) return { text: `${label} …`, state: 'now' as const };
+      return { text: `${label} ·`, state: 'todo' as const };
     },
   );
-  if (noFix) parts.push('no fix needed');
-  return parts.join(' → ');
+  if (noFix) parts.push({ text: 'no fix needed', state: 'note' });
+  return parts;
+}
+
+/** `Issue Fetcher ✓ → Investigator ✓ → … → Judge … → Tirion fix ·`: where the case is in the court. */
+export function stepperText(entry: DocketEntry): string {
+  return stepperParts(entry)
+    .map((part) => part.text)
+    .join(' → ');
 }
 
 function confidenceText(confidence: number | undefined): string {
@@ -283,15 +294,15 @@ export function feedLine(state: ViewState, item: FeedItem): string {
         return `Court opened: ${event.summary.replace(/^night court is in session:\s*/, '')}`;
       case 'case.opened': {
         const entry = state.docket.find((candidate) => candidate.caseId === event.caseId);
-        return `Bailiff opened ${title} in ${shortFile(entry?.file)}`;
+        return `Agent Issue Fetcher opened ${title} in ${shortFile(entry?.file)}`;
       }
       case 'ruling': {
         const entry = state.docket.find((candidate) => candidate.caseId === event.caseId);
         const verdict = entry?.verdict ?? event.summary.split(' ')[0] ?? '';
-        return `Judge ruled ${verdict} on ${title}`;
+        return `Agent Judge ruled ${verdict} on ${title}`;
       }
       case 'fix.pr_opened':
-        return `Tirion opened a fix PR for ${title}`;
+        return `Agent Fixer (Tirion) opened a fix PR for ${title}`;
       case 'verify.passed':
         return `SonarQube gate passed: fix for ${title} merged`;
       case 'verify.failed':
@@ -311,13 +322,13 @@ export function feedLine(state: ViewState, item: FeedItem): string {
           ? `Watch check: ${event.summary.replace(/^watch:\s*/, '')}`
           : `Re-checked the merged fix for ${title}`;
       case 'step.completed':
-        if (event.agent === 'investigator') return `Investigator: ${event.summary}`;
+        if (event.agent === 'investigator') return `Agent Investigator: ${event.summary}`;
         if (event.agent === 'prosecutor') {
           return /concedes/i.test(event.summary)
-            ? `Prosecution conceded ${title}`
-            : `Prosecution argued ${title}`;
+            ? `Agent Prosecutor conceded ${title}`
+            : `Agent Prosecutor argued ${title}`;
         }
-        if (event.agent === 'defender') return `Defense argued ${title}`;
+        if (event.agent === 'defender') return `Agent Defender argued ${title}`;
         return `Paused ${title}: ${plainFailure(event.summary)}`;
       default:
         return event.summary;
@@ -328,15 +339,15 @@ export function feedLine(state: ViewState, item: FeedItem): string {
 
 /** The court's agents in the order a case meets them, with their job in plain words. */
 export const AGENT_ROSTER: readonly { name: AgentName; label: string; job: string }[] = [
-  { name: 'bailiff', label: 'Bailiff', job: 'fetching issues from SonarQube' },
-  { name: 'investigator', label: 'Investigator', job: 'reading the code and its callers' },
-  { name: 'prosecutor', label: 'Prosecutor', job: 'arguing it can be exploited' },
-  { name: 'defender', label: 'Defender', job: 'arguing it is safe' },
-  { name: 'judge', label: 'Judge', job: 'weighing both sides' },
-  { name: 'fixer', label: 'Fixer (Tirion)', job: 'Tirion is writing a fix' },
-  { name: 'verifier', label: 'Verifier', job: 'waiting for the SonarQube gate' },
-  { name: 'clerk', label: 'Clerk', job: 'filing the verdict' },
-  { name: 'reporter', label: 'Court Reporter', job: 'writing the morning report' },
+  { name: 'bailiff', label: 'Agent Issue Fetcher', job: 'fetching issues from SonarQube' },
+  { name: 'investigator', label: 'Agent Investigator', job: 'reading the code and its callers' },
+  { name: 'prosecutor', label: 'Agent Prosecutor', job: 'arguing it can be exploited' },
+  { name: 'defender', label: 'Agent Defender', job: 'arguing it is safe' },
+  { name: 'judge', label: 'Agent Judge', job: 'weighing both sides' },
+  { name: 'fixer', label: 'Agent Fixer (Tirion)', job: 'Tirion is writing a fix' },
+  { name: 'verifier', label: 'Agent Verifier', job: 'waiting for the SonarQube gate' },
+  { name: 'clerk', label: 'Agent Recorder', job: 'filing the verdict for a human' },
+  { name: 'reporter', label: 'Agent Reporter', job: 'writing the morning report' },
 ];
 
 const AGENT_STATUS_LABELS: Readonly<Record<AgentActivity['status'], string>> = {
@@ -374,36 +385,126 @@ function agentModel(state: ViewState, name: AgentName): string {
   return activity || name === 'bailiff' || name === 'verifier' ? 'no AI (code)' : '-';
 }
 
-function agentColumns(columns: number, wide: boolean) {
-  const doing = Math.max(20, columns - (wide ? 58 : 32));
-  const list = [
-    { label: 'Agent', width: 15 },
-    { label: 'Status', width: 10 },
-  ];
-  if (wide) list.push({ label: 'Model', width: 24 });
-  list.push({ label: 'Doing now', width: doing });
-  return list;
+/** The screen's colours: one meaning each, readable on a dark terminal. */
+export const PALETTE = {
+  gold: '#f5c542',
+  red: '#ff5f5f',
+  green: '#5fd787',
+  yellow: '#ffd75f',
+  blue: '#5fafff',
+  cyan: '#5fd7d7',
+  magenta: '#d787ff',
+  orange: '#ff8700',
+  pink: '#ff5f87',
+  grey: '#8a8a8a',
+  white: '#e4e4e4',
+  rowBg: '#262a33',
+} as const;
+
+const SEVERITY_COLORS: Readonly<Record<string, string>> = {
+  BLOCKER: PALETTE.pink,
+  HIGH: PALETTE.orange,
+  MEDIUM: PALETTE.yellow,
+  LOW: PALETTE.blue,
+  INFO: PALETTE.grey,
+};
+
+export function severityColor(severity: string | undefined): string {
+  return SEVERITY_COLORS[severity ?? ''] ?? PALETTE.grey;
 }
 
-function agentRows(state: ViewState, wide: boolean): { value: string; cells: string[] }[] {
-  return AGENT_ROSTER.map(({ name, label }) => {
-    const activity = state.agents[name];
-    const status = activity ? AGENT_STATUS_LABELS[activity.status] : '· idle';
-    const cells = [label, status];
-    if (wide) cells.push(agentModel(state, name));
-    cells.push(agentDoing(state, name));
-    return { value: name, cells };
-  });
+/** Green for good outcomes, red for danger, yellow for doubt, blue while the court works. */
+export function outcomeColor(entry: DocketEntry): string {
+  if (entry.status === 'fixed') return PALETTE.green;
+  if (entry.status === 'hung_jury') return PALETTE.red;
+  if (isPaused(entry)) return PALETTE.grey;
+  if (entry.verdict === 'SAFE') return PALETTE.green;
+  if (entry.verdict === 'UNSURE') return PALETTE.yellow;
+  if (entry.verdict === 'EXPLOITABLE') return entry.step === 'fix' ? PALETTE.magenta : PALETTE.red;
+  return PALETTE.blue;
 }
 
-function docketColumns(wide: boolean) {
-  const columns = [
-    { label: 'Sev', width: 5 },
-    { label: 'Issue', width: wide ? 27 : 22 },
+function verdictColor(verdict: string | undefined): string {
+  if (verdict === 'SAFE') return PALETTE.green;
+  if (verdict === 'EXPLOITABLE') return PALETTE.red;
+  return PALETTE.yellow;
+}
+
+const AGENT_STATUS_COLORS: Readonly<Record<AgentActivity['status'] | 'idle', string>> = {
+  working: PALETTE.blue,
+  done: PALETTE.green,
+  failed: PALETTE.red,
+  waiting: PALETTE.grey,
+  idle: PALETTE.grey,
+};
+
+/** One coloured piece of a row. `width` fixes its columns; the last cell takes the rest. */
+export interface Cell {
+  readonly text: string;
+  readonly fg?: string;
+  readonly bold?: boolean;
+  readonly width?: number;
+}
+
+/** A docket row as coloured cells, with whether it is the case in court. */
+export function docketCells(entry: DocketEntry, wide: boolean): Cell[] {
+  const cells: Cell[] = [
+    {
+      text: severityShort(entry.severity),
+      fg: severityColor(entry.severity),
+      bold: true,
+      width: 6,
+    },
+    { text: ruleTitle(entry.rule), fg: PALETTE.white, width: wide ? 31 : 23 },
   ];
-  if (wide) columns.push({ label: 'File', width: 15 });
-  columns.push({ label: 'Outcome', width: 15 });
-  return columns;
+  if (wide) cells.push({ text: shortFile(entry.file), fg: PALETTE.grey, width: 17 });
+  cells.push({ text: outcomeLabel(entry), fg: outcomeColor(entry), bold: true });
+  return cells;
+}
+
+/** An agent row as coloured cells: name, status, model and what it is doing. */
+export function agentCells(state: ViewState, name: AgentName, wide: boolean): Cell[] {
+  const role = AGENT_ROSTER.find((agent) => agent.name === name);
+  const activity = state.agents[name];
+  const status = activity?.status ?? 'idle';
+  const statusText = activity ? AGENT_STATUS_LABELS[activity.status] : '· idle';
+  const cells: Cell[] = [
+    { text: role?.label ?? name, fg: PALETTE.white, bold: true, width: 22 },
+    { text: statusText, fg: AGENT_STATUS_COLORS[status], bold: status === 'working', width: 11 },
+  ];
+  if (wide) {
+    const model = agentModel(state, name);
+    let fg: string = PALETTE.cyan;
+    if (name === 'fixer') fg = PALETTE.magenta;
+    else if (model.startsWith('no AI') || model === '-') fg = PALETTE.grey;
+    cells.push({ text: model, fg, width: 25 });
+  }
+  const doing = agentDoing(state, name);
+  cells.push({ text: doing, fg: status === 'failed' ? PALETTE.red : PALETTE.white });
+  return cells;
+}
+
+/** A live-feed line as coloured cells: the time, then the sentence in the colour of its news. */
+export function feedCells(state: ViewState, item: FeedItem): Cell[] {
+  const line = feedLine(state, item);
+  const time = line.slice(0, 5);
+  const text = line.slice(7);
+  const { event } = item;
+  let fg: string = PALETTE.white;
+  if (event.type === 'ruling') {
+    const entry = state.docket.find((candidate) => candidate.caseId === event.caseId);
+    fg = verdictColor(entry?.verdict);
+  } else if (event.type === 'fix.pr_opened' || event.type === 'appeal') fg = PALETTE.magenta;
+  else if (event.type === 'verify.passed') fg = PALETTE.green;
+  else if (['verify.failed', 'hung_jury', 'run.crashed_detected'].includes(event.type)) {
+    fg = PALETTE.red;
+  } else if (event.type === 'step.completed' && event.agent === 'system') fg = PALETTE.red;
+  else if (event.type === 'heartbeat' || event.type === 'step.resumed') fg = PALETTE.cyan;
+  else if (event.type === 'run.started' || event.type === 'run.finished') fg = PALETTE.gold;
+  return [
+    { text: time, fg: PALETTE.grey, width: 7 },
+    { text, fg },
+  ];
 }
 
 const SEVERITY_ORDER = ['BLOCKER', 'HIGH', 'MEDIUM', 'LOW', 'INFO'];
@@ -417,22 +518,52 @@ function worstFirst(docket: readonly DocketEntry[]): DocketEntry[] {
   return [...docket].sort((a, b) => rank(a) - rank(b));
 }
 
-function docketRows(state: ViewState, wide: boolean): { value: string; cells: string[] }[] {
-  return worstFirst(state.docket).map((entry: DocketEntry) => {
-    const cells = [severityShort(entry.severity), ruleTitle(entry.rule)];
-    if (wide) cells.push(shortFile(entry.file));
-    cells.push(outcomeLabel(entry));
-    return { value: entry.caseId, cells };
-  });
+/**
+ * The case `delta` rows from `from` in docket order (worst first), stopping at the ends. With no
+ * `from`, starts at the case in court.
+ */
+export function moveSelection(
+  state: ViewState,
+  from: string | undefined,
+  delta: number,
+): string | undefined {
+  const ordered = worstFirst(state.docket);
+  if (ordered.length === 0) return undefined;
+  const start = ordered.findIndex((entry) => entry.caseId === (from ?? state.currentCaseId));
+  const at = start === -1 ? (delta > 0 ? -1 : ordered.length) : start;
+  const next = Math.min(ordered.length - 1, Math.max(0, at + delta));
+  return ordered[next]?.caseId;
 }
 
-const TILES: readonly { key: keyof Tally; label: string; caption: string; tone: string }[] = [
-  { key: 'heard', label: 'JUDGED', caption: 'cases', tone: 'heading' },
-  { key: 'fixed', label: 'FIXED', caption: 'PRs merged', tone: 'success' },
-  { key: 'safe', label: 'SAFE', caption: 'need your OK', tone: 'success' },
-  { key: 'unsure', label: 'UNSURE', caption: 'need you', tone: 'highlight' },
-  { key: 'paused', label: 'PAUSED', caption: 'will retry', tone: 'muted' },
-  { key: 'hung', label: 'HUNG JURY', caption: 'to a human', tone: 'destructive' },
+/** Where the case panel's title says the viewer is: live, or a picked case. */
+export function casePanelTitle(state: ViewState, picked: boolean): string {
+  if (!picked) {
+    return state.docket.length > 1 ? 'Now in court  (↑↓ see other cases)' : 'Now in court';
+  }
+  const ordered = worstFirst(state.docket);
+  const at = ordered.findIndex((entry) => entry.caseId === state.currentCaseId) + 1;
+  return `Case ${at} of ${ordered.length}  (↑↓ browse · f follow live)`;
+}
+
+/** The docket rows that fit, keeping the case in court in view. */
+export function docketWindow(state: ViewState, capacity: number): DocketEntry[] {
+  const ordered = worstFirst(state.docket);
+  if (ordered.length <= capacity) return ordered;
+  const at = Math.max(
+    0,
+    ordered.findIndex((entry) => entry.caseId === state.currentCaseId),
+  );
+  const start = Math.min(Math.max(0, at - Math.floor(capacity / 2)), ordered.length - capacity);
+  return ordered.slice(start, start + capacity);
+}
+
+const TILES: readonly { key: keyof Tally; label: string; caption: string; fg: string }[] = [
+  { key: 'heard', label: 'JUDGED', caption: 'cases', fg: PALETTE.gold },
+  { key: 'fixed', label: 'FIXED', caption: 'PRs merged', fg: PALETTE.green },
+  { key: 'safe', label: 'SAFE', caption: 'need your OK', fg: PALETTE.green },
+  { key: 'unsure', label: 'UNSURE', caption: 'need you', fg: PALETTE.yellow },
+  { key: 'paused', label: 'PAUSED', caption: 'will retry', fg: PALETTE.grey },
+  { key: 'hung', label: 'HUNG JURY', caption: 'to a human', fg: PALETTE.red },
 ];
 
 function tileValue(counts: Tally, key: keyof Tally): string {
@@ -445,149 +576,418 @@ function adjournedText(counts: Tally): string {
   return `Court adjourned: ${counts.heard} of ${counts.total} judged${paused}`;
 }
 
+/**
+ * `text` cut at a word with an ellipsis so it fits `lines` lines of a panel `width` wide. Word wrap
+ * leaves up to a word's length free on each line, so a long text gets that much less.
+ */
+export function clip(text: string, width: number, lines: number): string {
+  const perLine = lines === 1 ? width - 1 : width - 12;
+  const budget = Math.max(20, perLine * lines);
+  if (text.length <= budget) return text;
+  const cut = text.slice(0, budget - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${space > budget / 2 ? cut.slice(0, space) : cut}…`;
+}
+
+/** `text` cut to `width` columns with `…`, keeping one space before the next cell; 0 means no limit. */
+export function fit(text: string, width: number): string {
+  if (width <= 0) return text;
+  const room = width - 1;
+  if (text.length <= room) return text;
+  return room <= 1 ? text.slice(0, room) : `${text.slice(0, room - 1)}…`;
+}
+
+/** Lines `text` takes when wrapped at `width`, roughly: words do not split. */
+export function lineCount(text: string, width: number): number {
+  return Math.max(1, Math.ceil((text.length * 1.12) / Math.max(10, width)));
+}
+
+/** Shares `room` lines among texts that each want `need` lines, earlier texts first. */
+export function shareLines(need: readonly number[], room: number): number[] {
+  const lines = need.map(() => 0);
+  let left = Math.max(0, room);
+  let grew = true;
+  while (left > 0 && grew) {
+    grew = false;
+    for (let index = 0; index < need.length && left > 0; index += 1) {
+      if ((lines[index] ?? 0) < (need[index] ?? 0)) {
+        lines[index] = (lines[index] ?? 0) + 1;
+        left -= 1;
+        grew = true;
+      }
+    }
+  }
+  return lines;
+}
+
+type Elements = Spec['elements'];
+
+/** Builds the element map: small helpers so each panel reads like its layout. */
+class Screen {
+  readonly elements: Elements = {};
+  private next = 0;
+
+  text(id: string, content: string, props: Record<string, unknown> = {}): string {
+    this.elements[id] = { type: 'Text', props: { content, ...props }, children: [] };
+    return id;
+  }
+
+  stack(id: string, props: Record<string, unknown>, children: string[]): string {
+    this.elements[id] = { type: 'Stack', props, children };
+    return id;
+  }
+
+  /**
+   * One line of coloured cells; `bg` shades the whole line. Text longer than its cell ends in `…`;
+   * the last cell gets what `room` leaves after the fixed widths.
+   */
+  row(id: string, cells: readonly Cell[], bg?: string, room?: number): string {
+    const fixed = cells.reduce((sum, cell) => sum + (cell.width ?? 0), 0);
+    const children = cells.map((cell, index) =>
+      this.text(`${id}-${index}`, fit(cell.text, cell.width ?? (room ?? 0) - fixed), {
+        wrap: false,
+        size: cell.width ?? -1,
+        ...(cell.fg ? { fg: cell.fg } : {}),
+        ...(cell.bold ? { bold: true } : {}),
+        ...(bg ? { bg } : {}),
+      }),
+    );
+    return this.stack(id, { direction: 'horizontal', size: 1, ...(bg ? { bg } : {}) }, children);
+  }
+
+  /** A unique id for elements built in a loop. */
+  id(prefix: string): string {
+    this.next += 1;
+    return `${prefix}-${this.next}`;
+  }
+}
+
+function header(screen: Screen, state: ViewState, context: ViewContext): string[] {
+  const where = context.repo ? ` in ${context.repo}` : '';
+  const status = statusLine(state);
+  const statusFg: Record<string, string> = {
+    success: PALETTE.green,
+    primary: PALETTE.cyan,
+    destructive: PALETTE.red,
+    muted: PALETTE.grey,
+  };
+  return [
+    screen.row('header', [
+      { text: '▌NIGHT COURT', fg: PALETTE.gold, bold: true, width: 13 },
+      { text: `  AI agents judge SonarQube security issues${where}`, fg: PALETTE.white },
+    ]),
+    screen.text('clock', clockText(state, context), { fg: PALETTE.grey, wrap: false }),
+    screen.text('status', status.content, {
+      fg: statusFg[status.tone] ?? PALETTE.white,
+      bold: true,
+      wrap: false,
+    }),
+  ];
+}
+
+function tiles(screen: Screen, counts: Tally): string {
+  const children = TILES.map((tile) => {
+    const value = tileValue(counts, tile.key);
+    const zero = value === '0';
+    const content = screen.row(`tile-${tile.key}-text`, [
+      { text: value, fg: zero ? PALETTE.grey : tile.fg, bold: true, width: value.length + 2 },
+      { text: tile.caption, fg: PALETTE.grey },
+    ]);
+    return screen.stack(`tile-${tile.key}`, { border: 'rounded', title: tile.label, size: -1 }, [
+      content,
+    ]);
+  });
+  return screen.stack('tiles', { direction: 'horizontal', size: 3 }, children);
+}
+
+function docketPanel(
+  screen: Screen,
+  state: ViewState,
+  wide: boolean,
+  capacity: number,
+  room: number,
+): string {
+  const head: Cell[] = [
+    { text: 'Sev', fg: PALETTE.grey, bold: true, width: 6 },
+    { text: 'Issue', fg: PALETTE.grey, bold: true, width: wide ? 31 : 23 },
+  ];
+  if (wide) head.push({ text: 'File', fg: PALETTE.grey, bold: true, width: 17 });
+  head.push({ text: 'Outcome', fg: PALETTE.grey, bold: true });
+  const rows = docketWindow(state, capacity).map((entry, index) =>
+    screen.row(
+      `docket-row-${index}`,
+      docketCells(entry, wide),
+      entry.caseId === state.currentCaseId ? PALETTE.rowBg : undefined,
+      room,
+    ),
+  );
+  const empty =
+    rows.length === 0 ? [screen.text('docket-empty', 'No cases yet.', { fg: PALETTE.grey })] : [];
+  return screen.stack(
+    'docketBox',
+    { border: 'rounded', title: 'Docket (worst first)', size: wide ? 72 : 50 },
+    [screen.row('docket-head', head), ...rows, ...empty],
+  );
+}
+
+const STEP_COLORS = {
+  done: PALETTE.green,
+  now: PALETTE.blue,
+  paused: PALETTE.red,
+  todo: PALETTE.grey,
+  note: PALETTE.grey,
+} as const;
+
+/** The case's steps on one line: done in green, the one now in blue, those to come in grey. */
+export function stepCells(entry: DocketEntry): Cell[] {
+  const cells: Cell[] = [];
+  stepperParts(entry).forEach((part, index) => {
+    if (index > 0) cells.push({ text: '→', fg: PALETTE.grey, width: 2 });
+    cells.push({
+      text: part.text,
+      fg: STEP_COLORS[part.state],
+      bold: part.state === 'now' || part.state === 'paused',
+      width: part.text.length + 1,
+    });
+  });
+  return cells;
+}
+
+/** One part of the case panel: a coloured label line and the words that fit under it. */
+interface Said {
+  readonly key: string;
+  readonly label: Cell[];
+  readonly words?: string;
+}
+
+/** What was said about the case, verdict first, so the outcome is what the eye meets. */
+function caseSayings(entry: DocketEntry): Said[] {
+  const sayings: Said[] = [];
+  if (entry.verdict) {
+    sayings.push({
+      key: 'judge',
+      label: [
+        { text: '▍JUDGE ▸', fg: PALETTE.gold, bold: true, width: 9 },
+        {
+          text: entry.verdict,
+          fg: verdictColor(entry.verdict),
+          bold: true,
+          width: entry.verdict.length + 1,
+        },
+        { text: confidenceText(entry.confidence).trim(), fg: PALETTE.grey },
+      ],
+      ...(entry.reasoning ? { words: entry.reasoning } : {}),
+    });
+  }
+  if (entry.prosecution) {
+    const label = entry.conceded
+      ? '▍PROSECUTION CONCEDES'
+      : '▍PROSECUTION (says it can be exploited)';
+    sayings.push({
+      key: 'pros',
+      label: [{ text: label, fg: PALETTE.red, bold: true }],
+      words: entry.prosecution,
+    });
+  }
+  if (entry.defense) {
+    sayings.push({
+      key: 'def',
+      label: [{ text: '▍DEFENSE (says it is safe)', fg: PALETTE.blue, bold: true }],
+      words: entry.defense,
+    });
+  }
+  if (entry.prNumber !== undefined) {
+    const appeals = entry.appeals > 0 ? `, ${entry.appeals} appeal(s)` : '';
+    sayings.push({
+      key: 'fix',
+      label: [
+        { text: `▍TIRION FIX ▸ PR #${entry.prNumber}${appeals}`, fg: PALETTE.magenta, bold: true },
+      ],
+    });
+  }
+  if (isPaused(entry)) {
+    const why = entry.failure ? plainFailure(entry.failure) : 'stopped without a verdict';
+    sayings.unshift({
+      key: 'paused',
+      label: [{ text: `▍PAUSED ▸ ${why}`, fg: PALETTE.red, bold: true }],
+    });
+  }
+  if (!entry.prosecution && !entry.verdict && !isPaused(entry)) {
+    sayings.push({
+      key: 'working',
+      label: [{ text: '▍The investigator is gathering evidence...', fg: PALETTE.blue, bold: true }],
+    });
+  }
+  return sayings;
+}
+
+/** The case in court (or the one picked), fitted to `width` x `height` inside its border. */
+function casePanel(
+  screen: Screen,
+  state: ViewState,
+  width: number,
+  height: number,
+  title = 'Now in court',
+): string {
+  const entry = state.docket.find((candidate) => candidate.caseId === state.currentCaseId);
+  if (!entry) {
+    return screen.stack('caseBox', { border: 'rounded', title, size: -1 }, [
+      screen.text('case-wait', 'Waiting for the first case...', { fg: PALETTE.grey }),
+    ]);
+  }
+  const issue = ruleTitle(entry.rule);
+  const steps = stepperText(entry);
+  const stepLines = lineCount(steps, width);
+  const children = [
+    screen.row(
+      'case-title',
+      [
+        { text: issue, fg: PALETTE.white, bold: true, width: issue.length + 3 },
+        { text: entry.severity ?? '?', fg: severityColor(entry.severity), bold: true },
+      ],
+      undefined,
+      width,
+    ),
+    screen.text(
+      'case-where',
+      fit(`${shortFile(entry.file)}  ·  SonarQube rule ${entry.rule}`, width),
+      {
+        fg: PALETTE.grey,
+        wrap: false,
+      },
+    ),
+    steps.length < width
+      ? screen.row('case-steps', stepCells(entry))
+      : screen.text('case-steps', steps, { fg: PALETTE.cyan, wrap: true, size: stepLines }),
+  ];
+  const sayings = caseSayings(entry);
+  const next = nextText(entry);
+  const nextLines = next ? lineCount(`→ ${next}`, width) : 0;
+  // Inside the border: title, file line, steps, a label per saying, the next step; the rest is words.
+  const fixedLines = 2 + 2 + stepLines + sayings.length + nextLines;
+  const gap = height - fixedLines >= 2;
+  const room = height - fixedLines - (gap ? 1 : 0);
+  const need = sayings.map((saying) => (saying.words ? lineCount(saying.words, width) : 0));
+  const lines = shareLines(need, room);
+  const spare = room - lines.reduce((sum, count) => sum + count, 0);
+  const gaps = spare >= sayings.length;
+  if (gap) children.push(screen.text('case-gap', ' ', { wrap: false, size: 1 }));
+  sayings.forEach((saying, index) => {
+    children.push(screen.row(`case-${saying.key}-label`, saying.label, undefined, width));
+    const count = lines[index] ?? 0;
+    if (saying.words && count > 0) {
+      children.push(
+        screen.text(`case-${saying.key}`, clip(saying.words, width, count), {
+          fg: PALETTE.white,
+          wrap: true,
+          size: count,
+        }),
+      );
+    }
+    if (gaps) children.push(screen.text(`case-${saying.key}-gap`, ' ', { wrap: false, size: 1 }));
+  });
+  if (next) {
+    children.push(
+      screen.text('case-next', `→ ${next}`, {
+        fg: PALETTE.gold,
+        italic: true,
+        wrap: true,
+        size: nextLines,
+      }),
+    );
+  }
+  return screen.stack('caseBox', { border: 'rounded', title, size: -1 }, children);
+}
+
+function agentsPanel(screen: Screen, state: ViewState, wide: boolean, room: number): string {
+  const head: Cell[] = [
+    { text: 'Agent', fg: PALETTE.grey, bold: true, width: 22 },
+    { text: 'Status', fg: PALETTE.grey, bold: true, width: 11 },
+  ];
+  if (wide) head.push({ text: 'AI model', fg: PALETTE.grey, bold: true, width: 25 });
+  head.push({ text: 'Doing now', fg: PALETTE.grey, bold: true });
+  const rows = AGENT_ROSTER.map(({ name }) => {
+    const working = state.agents[name]?.status === 'working';
+    return screen.row(
+      `agent-${name}`,
+      agentCells(state, name, wide),
+      working ? PALETTE.rowBg : undefined,
+      room,
+    );
+  });
+  return screen.stack(
+    'agentsBox',
+    { border: 'rounded', title: 'Agents at work', size: AGENT_ROSTER.length + 3 },
+    [screen.row('agents-head', head), ...rows],
+  );
+}
+
+function feedPanel(screen: Screen, state: ViewState, room: number): string {
+  const items = state.feed.slice(-3);
+  const rows =
+    items.length === 0
+      ? [screen.text('feed-empty', 'Nothing yet.', { fg: PALETTE.grey })]
+      : items.map((item, index) =>
+          screen.row(`feed-${index}`, feedCells(state, item), undefined, room),
+        );
+  return screen.stack(
+    'feedBox',
+    { border: 'rounded', title: 'Live feed (India time)', size: 5 },
+    rows,
+  );
+}
+
+/** Rows left for the docket and case panels once the header, tiles, agents, feed and footer are drawn. */
+function bodyRows(rows: number, tall: boolean): number {
+  const fixed = 3 + 3 + 5 + 2 + (tall ? AGENT_ROSTER.length + 3 : 0);
+  return Math.max(6, rows - fixed);
+}
+
 /** The whole screen as a json-render spec built only from the view state and its context. */
 export function buildSpec(state: ViewState, context: ViewContext = {}): Spec {
   const counts = tally(state);
-  const status = statusLine(state);
-  const wide = (context.columns ?? 0) >= WIDE_COLUMNS;
-  const tall = (context.rows ?? 0) >= TALL_ROWS;
-  const feed = state.feed.slice(-3).map((item) => feedLine(state, item));
-  const elements: Spec['elements'] = {
-    root: {
-      type: 'Stack',
-      props: { direction: 'vertical' },
-      children: [
-        'header',
-        'clock',
-        'status',
-        'tiles',
-        'body',
-        ...(tall ? ['agentsBox'] : []),
-        'feedBox',
-        'footer',
-      ],
+  const columns = context.columns ?? 80;
+  const rows = context.rows ?? 24;
+  const wide = columns >= WIDE_COLUMNS;
+  const tall = rows >= TALL_ROWS;
+  const screen = new Screen();
+  const docketWidth = wide ? 72 : 50;
+  const caseWidth = Math.max(30, columns - docketWidth - 2);
+  const height = bodyRows(rows, tall);
+  // A case picked with the arrow keys takes the docket highlight and the case panel.
+  const picked = state.docket.some((entry) => entry.caseId === context.selectedCaseId);
+  const shown = picked ? { ...state, currentCaseId: context.selectedCaseId } : state;
+  const body = screen.stack('body', { direction: 'horizontal', size: -1 }, [
+    docketPanel(screen, shown, wide, height - 3, docketWidth - 2),
+    casePanel(screen, shown, caseWidth, height, casePanelTitle(shown, picked)),
+  ]);
+  const progress = screen.elements;
+  progress.progress = {
+    type: 'Meter',
+    props: {
+      value: counts.total === 0 ? 0 : closedCount(state) / counts.total,
+      label: `Progress: ${closedCount(state)} of ${counts.total} cases done`,
+      tone: 'success',
+      size: 34,
     },
-    header: {
-      type: 'Text',
-      props: { content: titleText(context), tone: 'heading', bold: true, wrap: false },
-      children: [],
-    },
-    clock: {
-      type: 'Text',
-      props: { content: clockText(state, context), tone: 'muted', wrap: false },
-      children: [],
-    },
-    status: {
-      type: 'Text',
-      props: { content: status.content, tone: status.tone, bold: true, wrap: false },
-      children: [],
-    },
-    tiles: {
-      type: 'Stack',
-      props: { direction: 'horizontal', size: 3 },
-      children: TILES.map((tile) => `tile-${tile.key}`),
-    },
-    body: {
-      type: 'Stack',
-      props: { direction: 'horizontal', size: -1 },
-      children: ['docketBox', 'caseBox'],
-    },
-    docketBox: {
-      type: 'Stack',
-      props: { border: 'rounded', title: 'Docket (worst first)', size: wide ? 68 : 48 },
-      children: ['docket'],
-    },
-    docket: {
-      type: 'Table',
-      props: {
-        columns: docketColumns(wide),
-        rows: docketRows(state, wide),
-        ...(state.currentCaseId ? { value: state.currentCaseId } : {}),
-        size: -1,
-      },
-      children: [],
-    },
-    caseBox: {
-      type: 'Stack',
-      props: { border: 'rounded', title: 'Now in court', size: -1 },
-      children: ['caseHeader', 'case'],
-    },
-    caseHeader: {
-      type: 'Text',
-      props: { content: caseHeader(state), tone: 'heading', bold: true, size: 5 },
-      children: [],
-    },
-    // Markdown in a scroll area that sticks to the end, so the newest argument shows.
-    case: {
-      type: 'ScrollArea',
-      props: { content: caseMarkdown(state), mode: 'markdown', stickToEnd: true, size: -1 },
-      children: [],
-    },
-    agentsBox: {
-      type: 'Stack',
-      props: { border: 'rounded', title: 'Agents at work', size: AGENT_ROSTER.length + 3 },
-      children: ['agents'],
-    },
-    agents: {
-      type: 'Table',
-      props: {
-        columns: agentColumns(context.columns ?? 80, wide),
-        rows: agentRows(state, wide),
-        size: -1,
-      },
-      children: [],
-    },
-    feedBox: {
-      type: 'Stack',
-      props: { border: 'rounded', title: 'Live feed (India time)', size: 5 },
-      children: ['feed'],
-    },
-    feed: {
-      type: 'Text',
-      props: { content: feed.length > 0 ? feed.join('\n') : 'Nothing yet.', wrap: false },
-      children: [],
-    },
-    footer: {
-      type: 'Stack',
-      props: { direction: 'horizontal', gap: 2, size: 2 },
-      children: ['progress', 'help'],
-    },
-    progress: {
-      type: 'Meter',
-      props: {
-        value: counts.total === 0 ? 0 : closedCount(state) / counts.total,
-        label: `Progress: ${closedCount(state)} of ${counts.total} cases done`,
-        tone: 'success',
-        size: 34,
-      },
-      children: [],
-    },
-    help: {
-      type: 'Text',
-      props: {
-        content: 'q: quit  ·  SAFE / UNSURE wait for a human to approve in the morning docket',
-        tone: 'muted',
-        size: -1,
-      },
-      children: [],
-    },
+    children: [],
   };
-  for (const tile of TILES) {
-    elements[`tile-${tile.key}`] = {
-      type: 'Stack',
-      props: { border: 'rounded', title: tile.label, size: -1 },
-      children: [`tile-${tile.key}-text`],
-    };
-    elements[`tile-${tile.key}-text`] = {
-      type: 'Text',
-      props: {
-        content: `${tileValue(counts, tile.key)}  ${tile.caption}`,
-        tone: tile.tone,
-        bold: true,
-        wrap: false,
-      },
-      children: [],
-    };
-  }
-  return { root: 'root', elements };
+  const help = screen.text(
+    'help',
+    'q quit  ·  ↑↓ browse cases  ·  f follow live  ·  SAFE / UNSURE wait for your OK in the morning docket',
+    { fg: PALETTE.grey, size: -1 },
+  );
+  const footer = screen.stack('footer', { direction: 'horizontal', gap: 2, size: 2 }, [
+    'progress',
+    help,
+  ]);
+  screen.stack('root', { direction: 'vertical' }, [
+    ...header(screen, state, context),
+    tiles(screen, counts),
+    body,
+    ...(tall ? [agentsPanel(screen, state, wide, columns - 2)] : []),
+    feedPanel(screen, state, columns - 2),
+    footer,
+  ]);
+  return { root: 'root', elements: screen.elements };
 }
