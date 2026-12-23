@@ -12,6 +12,7 @@ export {
   type VerifyStatus,
 } from './verifier.js';
 export type { FixerPort, GhPort, SonarPort, PrState, MergeResult } from './ports.js';
+export { recheckFix, type RecheckInput, type RecheckResult } from './recheck.js';
 export {
   createGhAdapter,
   createSonarAdapter,

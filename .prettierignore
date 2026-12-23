@@ -10,5 +10,7 @@ package-lock.json
 AGENTS.md
 # Raw tool output kept verbatim as feedback evidence.
 docs/feedback-evidence/
+# Transcript written by `npm run sample-case`, kept as the real run produced it.
+docs/sample-case.md
 # src/log test fixtures (raw JSONL, generated minutes snapshot) must stay byte-exact.
 src/log/fixtures/

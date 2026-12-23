@@ -12,6 +12,10 @@ export const RunManifestSchema = z.object({
   runId: z.string().refine(isSafeId, 'not a safe run id'),
   mock: z.boolean(),
   limit: z.number().int().positive().optional(),
+  /** Chosen Sonar issue keys; absent for a whole docket. */
+  cases: z.array(z.string().min(1)).min(1).optional(),
+  /** Keep watch until this many hours after `createdAt`. */
+  minHours: z.number().positive().optional(),
   createdAt: z.iso.datetime({ offset: true }),
 });
 export type RunManifest = z.infer<typeof RunManifestSchema>;

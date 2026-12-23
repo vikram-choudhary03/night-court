@@ -72,6 +72,26 @@ describe('npm run court', () => {
     await expect(courtMain([], deps)).resolves.toBe(1);
   });
 
+  it('passes --min-hours and repeated --case to the night', async () => {
+    let seen: unknown;
+    const { deps } = await capture({
+      run: (options) => {
+        seen = options;
+        return Promise.resolve({ status: 'already_finished', runId: 'r' });
+      },
+    });
+    await courtMain(['--new', '--min-hours', '6.5', '--case', 'A', '--case', 'B'], deps);
+    expect(seen).toMatchObject({ fresh: true, minHours: 6.5, cases: ['A', 'B'] });
+  });
+
+  it.each([[['--case', 'A']], [['--new', '--min-hours', '0']], [['--min-hours', 'six']]])(
+    'rejects %j',
+    async (args) => {
+      const { deps } = await capture();
+      await expect(courtMain(args, deps)).resolves.toBe(2);
+    },
+  );
+
   it('shows usage for --help', async () => {
     const { out, deps } = await capture();
     await expect(courtMain(['--help'], deps)).resolves.toBe(0);

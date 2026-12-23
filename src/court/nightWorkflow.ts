@@ -4,16 +4,17 @@
  */
 import { join } from 'node:path';
 import { CourtLogger, findRunDir, readEvents, writeMinutes } from '../log/index.js';
+import { setTimeout as delay } from 'node:timers/promises';
 import { CaseStore, CheckpointStore, StepLedger } from '../store/index.js';
 import { pidFileAlive } from '../tui/liveness.js';
 import { COURT_PID_FILE } from '../tui/source.js';
-import type { Case } from '../contracts/index.js';
 import { setStatus } from './caseSteps.js';
 import { runCase } from './caseWorkflow.js';
+import { openDocket, unknownKeys } from './docket.js';
 import { Journal } from './journal.js';
 import { docketIndexOf } from './progress.js';
 import { reportNight, type NightSummary } from './reporter.js';
-import { newRunId, readLatestRun, storedRunIds, writeLatestRun, type RunManifest } from './runs.js';
+import { newRunId, readLatestRun, writeLatestRun, type RunManifest } from './runs.js';
 import { claimPid, releasePid } from './pid.js';
 import {
   CourtKilled,
@@ -22,6 +23,7 @@ import {
   type CourtContext,
   type CourtPorts,
 } from './types.js';
+import { keepWatch } from './watch.js';
 
 export interface CourtPaths {
   /** Event logs: `<runsRoot>/<date>/<runId>/`. */
@@ -37,6 +39,12 @@ export interface NightOptions {
   readonly mock: boolean;
   /** Most cases on a new docket. */
   readonly limit?: number | undefined;
+  /** Sonar issue keys chosen for a new docket; only these are heard. */
+  readonly cases?: readonly string[] | undefined;
+  /** Keep watch until this many hours after the run first started. */
+  readonly minHours?: number | undefined;
+  /** Test seam for the waits of the watch. */
+  readonly sleep?: (ms: number) => Promise<void>;
   /** Cases heard at once; default 1. */
   readonly concurrency?: number | undefined;
   /** The ports and store of a run, built once its manifest is known. */
@@ -65,66 +73,20 @@ async function pickRun(options: NightOptions, now: () => Date): Promise<[RunMani
         `the latest run ${latest.runId} is real; it cannot be resumed with mock models`,
       );
     }
-    return [latest, false];
+    // The run keeps its original start; only the length of the watch may be changed.
+    const { minHours } = options;
+    return [minHours === undefined ? latest : { ...latest, minHours }, false];
   }
   const createdAt = now();
   const manifest: RunManifest = {
     runId: newRunId(createdAt),
     mock: options.mock,
     ...(options.limit === undefined ? {} : { limit: options.limit }),
+    ...(options.cases === undefined ? {} : { cases: [...options.cases] }),
+    ...(options.minHours === undefined ? {} : { minHours: options.minHours }),
     createdAt: createdAt.toISOString(),
   };
   return [manifest, true];
-}
-
-/** Cases that no earlier run finished and no precedent already rules on. */
-async function openCases(
-  ctx: CourtContext,
-  storeRoot: string,
-  found: readonly Case[],
-): Promise<Case[]> {
-  const ruled = await ctx.ports.precedents.ruledCaseIds();
-  const earlier = (await storedRunIds(storeRoot)).filter((id) => id !== ctx.runId);
-  const open: Case[] = [];
-  for (const courtCase of found) {
-    // A case this run has already stored stays on its own docket.
-    const own = await ctx.checkpoints.load(ctx.runId, courtCase.id);
-    if (own !== undefined) {
-      open.push(courtCase);
-      continue;
-    }
-    if (ruled.has(courtCase.id)) continue;
-    const done = await Promise.all(
-      earlier.map((runId) => ctx.checkpoints.load(runId, courtCase.id)),
-    );
-    if (!done.some((cp) => cp?.nextStep === 'done')) open.push(courtCase);
-  }
-  return open;
-}
-
-/** Stores the docket, then announces the run. Safe to repeat until run.started is in the log. */
-async function openDocket(ctx: CourtContext, storeRoot: string, limit?: number): Promise<void> {
-  const open = await openCases(ctx, storeRoot, await ctx.ports.docket());
-  const docket = open.slice(0, limit);
-  for (const [docketIndex, courtCase] of docket.entries()) {
-    if ((await ctx.checkpoints.load(ctx.runId, courtCase.id)) !== undefined) continue;
-    await ctx.cases.saveCase(ctx.runId, courtCase);
-    await ctx.checkpoints.save({
-      runId: ctx.runId,
-      caseId: courtCase.id,
-      nextStep: 'intake',
-      attempt: 1,
-      completedSteps: [],
-      state: { docketIndex },
-      savedAt: ctx.now().toISOString(),
-    });
-  }
-  await ctx.journal.log({
-    agent: 'bailiff',
-    type: 'run.started',
-    summary: `night court is in session: ${docket.length} case(s) on the docket`,
-    data: { totalCases: docket.length },
-  });
 }
 
 /** Whether an earlier process of this run already gave up on the case. */
@@ -158,16 +120,15 @@ async function hear(ctx: CourtContext, caseId: string): Promise<boolean> {
   }
 }
 
-async function hearAll(ctx: CourtContext, concurrency: number): Promise<number> {
+async function hearAll(ctx: CourtContext, concurrency: number, failed: Set<string>): Promise<void> {
   const pending = (await ctx.checkpoints.listIncomplete(ctx.runId))
     .sort((a, b) => docketIndexOf(a) - docketIndexOf(b))
     .map((cp) => cp.caseId);
-  let failed = 0;
   let killed: CourtKilled | undefined;
   const worker = async (): Promise<void> => {
     for (let id = pending.shift(); id !== undefined && !killed; id = pending.shift()) {
       try {
-        if (!(await hear(ctx, id))) failed += 1;
+        if (!(await hear(ctx, id))) failed.add(id);
       } catch (error) {
         if (!(error instanceof CourtKilled)) throw error;
         killed = error;
@@ -176,7 +137,6 @@ async function hearAll(ctx: CourtContext, concurrency: number): Promise<number> 
   };
   await Promise.all(Array.from({ length: Math.max(1, concurrency) }, worker));
   if (killed) throw killed;
-  return failed;
 }
 
 export async function hasFinished(runDir: string): Promise<boolean> {
@@ -206,12 +166,21 @@ export async function runNight(options: NightOptions): Promise<NightResult> {
   }
   // Built first: a run whose configuration is incomplete must leave no trace.
   const { ports, storeRoot } = await options.open(manifest);
+  if (isNew && manifest.cases !== undefined) {
+    // Checked before anything is written: a mistyped key must leave no unfinished run behind.
+    const unknown = unknownKeys(await ports.docket(), manifest.cases);
+    if (unknown.length > 0) {
+      throw new Error(`not an open security issue: ${unknown.join(', ')}`);
+    }
+  }
   const logger = await CourtLogger.open({ runId, runsRoot: options.runsRoot, now });
   const journal = await Journal.open(logger);
   await claimPid(logger.runDir);
   try {
-    if (isNew) await writeLatestRun(options.runsRoot, manifest);
-    else {
+    if (isNew || options.minHours !== undefined) {
+      await writeLatestRun(options.runsRoot, manifest);
+    }
+    if (!isNew) {
       await journal.log({
         agent: 'system',
         type: 'run.crashed_detected',
@@ -231,9 +200,22 @@ export async function runNight(options: NightOptions): Promise<NightResult> {
       fixLock: createLock(),
     };
     if (!journal.history.some((e) => e.type === 'run.started')) {
-      await openDocket(ctx, storeRoot, manifest.limit);
+      await openDocket(ctx, storeRoot, manifest);
     }
-    const failed = await hearAll(ctx, options.concurrency ?? 1);
+    const failures = new Set<string>();
+    const hearOpen = () => hearAll(ctx, options.concurrency ?? 1, failures);
+    await hearOpen();
+    if (manifest.minHours !== undefined) {
+      await keepWatch(ctx, {
+        deadline: Date.parse(manifest.createdAt) + manifest.minHours * 3_600_000,
+        sleep: options.sleep ?? ((ms) => delay(ms)),
+        runDir: logger.runDir,
+        storeRoot,
+        cases: manifest.cases,
+        hear: hearOpen,
+      });
+    }
+    const failed = failures.size;
     const all = await ctx.cases.listCaseIds(runId);
     const summary: NightSummary = {
       runId,

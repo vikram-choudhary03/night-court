@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Case, FixAttempt, FixOutcome, Ruling, CourtEvent } from '../contracts/index.js';
+import { caseIdFor } from '../sonar/index.js';
 import type { FixerCheckpoint } from './checkpoint.js';
 import { ENV_ALLOWLIST, nodeExec, omegaExec, pickEnv, type Exec } from './exec.js';
 import {
@@ -104,9 +105,20 @@ export function mockPrNumber(caseId: string): number {
   return 1000 + (Number.parseInt(hex, 16) % 9000);
 }
 
+/**
+ * `-r2`, `-r3`, ... for a case the keep-watch reopened, so it does not reuse the branch of the fix that
+ * was already merged.
+ */
+function roundSuffix({ id, sonarIssueKey }: Case): string {
+  const base = caseIdFor(sonarIssueKey);
+  const rest = id.startsWith(base) ? id.slice(base.length) : '';
+  const round = rest.startsWith('-r') ? Number(rest.slice(2)) : 0;
+  return Number.isInteger(round) && round > 1 ? `-r${round}` : '';
+}
+
 export async function fix(input: FixInput, deps: FixerDeps): Promise<FixResult> {
   const env = deps.env ?? process.env;
-  const branch = branchFor(input.case.sonarIssueKey);
+  const branch = branchFor(input.case.sonarIssueKey) + roundSuffix(input.case);
   const warnings: string[] = [];
   const base: FixResult = {
     attempt: input.attempt,

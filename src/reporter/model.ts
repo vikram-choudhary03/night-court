@@ -109,6 +109,7 @@ const EventDataSchema = z.object({
   citedPrecedents: optional(z.array(z.string().min(1))),
   prNumber: optional(z.number().int().positive()),
   usd: optional(z.number().nonnegative()),
+  recheck: optional(z.enum(['ok', 'failed'])),
 });
 type EventData = z.infer<typeof EventDataSchema>;
 
@@ -151,11 +152,19 @@ function argumentViews(record: CaseRecord, events: readonly CourtEvent[]): Argum
   });
 }
 
+/** The keep-watch's latest second look at a merged fix, when that look failed. */
+function failedRecheck(events: readonly CourtEvent[]): CourtEvent | undefined {
+  const latest = events.findLast((e) => dataOf(e).recheck !== undefined);
+  return latest !== undefined && dataOf(latest).recheck === 'failed' ? latest : undefined;
+}
+
 function outcomeOf(
   events: readonly CourtEvent[],
   record: CaseRecord,
   verdict: Verdict | null,
 ): Outcome {
+  // A fix that no longer holds needs a person, however well its pull request did.
+  if (failedRecheck(events)) return 'needs_human';
   // "Fixed" means SonarQube passed: nothing else counts, whatever the case status claims.
   if (last(events, 'verify.passed') || record.fixAttempts.some((f) => f.outcome === 'passed')) {
     return 'fixed';
@@ -200,8 +209,11 @@ function judgementOf(record: CaseRecord, events: readonly CourtEvent[]): Judgeme
 /** The reason a human is needed, when the court gave one after the ruling. */
 function openQuestion(events: readonly CourtEvent[], outcome: Outcome): string | undefined {
   if (outcome === 'fixed' || outcome === 'safe') return undefined;
-  const event = last(events, 'hung_jury') ?? last(events, 'verify.failed');
-  return event === undefined ? undefined : clean(event.event.summary);
+  const event =
+    failedRecheck(events) ??
+    last(events, 'hung_jury')?.event ??
+    last(events, 'verify.failed')?.event;
+  return event === undefined ? undefined : clean(event.summary);
 }
 
 function caseView(record: CaseRecord, events: CourtEvent[], page: string): CaseView {

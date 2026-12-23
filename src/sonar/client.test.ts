@@ -104,6 +104,16 @@ function client(replies: Reply[], options: SonarClientOptions = {}) {
 }
 
 describe('searchSecurityIssues', () => {
+  it('skips the run cache when asked for fresh results', async () => {
+    const pages = () => [reply('issues-search-page1.json'), reply('issues-search-page2.json')];
+    const { api, sonar } = client([...pages(), ...pages()]);
+    await api.searchSecurityIssues(PROJECT);
+    await api.searchSecurityIssues(PROJECT);
+    expect(sonar.calls).toHaveLength(2);
+    await api.searchSecurityIssues(PROJECT, { fresh: true });
+    expect(sonar.calls).toHaveLength(4);
+  });
+
   it('pages through open SECURITY issues and maps them to cases', async () => {
     const { api, sonar } = client([
       reply('issues-search-page1.json'),

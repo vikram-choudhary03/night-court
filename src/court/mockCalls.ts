@@ -42,9 +42,9 @@ export function recordCalls(ports: CourtPorts, path: string, lookup: CaseLookup)
     note({ op, caseId: await lookup.ofPr(pr) });
   const { precedents, verifier } = ports;
   return {
-    docket: async () => {
+    docket: async (options) => {
       await note({ op: 'docket' });
-      return ports.docket();
+      return ports.docket(options);
     },
     createAgents: (log, onMoreEvidence) => {
       const agents = ports.createAgents(log, onMoreEvidence);
