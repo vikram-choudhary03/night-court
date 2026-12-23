@@ -1,4 +1,5 @@
-import { OUTCOME_LABELS } from './docket-page.js';
+import { hasRuleTitle, ruleTitle } from '../sonar/ruleTitles.js';
+import { istTime, OUTCOME_LABELS } from './docket-page.js';
 import { html, type Child } from './html.js';
 import { link, page, percent } from './layout.js';
 import { prUrl, sonarIssueUrl, sonarPrUrl, type LinkConfig } from './links.js';
@@ -74,9 +75,13 @@ function evidence(c: CaseView): Child {
         ${code(item.snippet)}
       </li>`,
   );
+  // The case file usually repeats the flagged code as its first evidence item: show it once.
+  const flaggedAgain = c.evidence.some(
+    (item) => item.snippet !== null && item.snippet.code === c.flagged?.code,
+  );
   return html`<section aria-labelledby="evidence-title">
     <h2 id="evidence-title">🔍 Evidence</h2>
-    ${code(c.flagged)}
+    ${!flaggedAgain && code(c.flagged)}
     ${
       items.length === 0
         ? html`<p class="empty">No evidence file was stored for this case.</p>`
@@ -93,9 +98,11 @@ export function casePage(view: RunView, c: CaseView, config: LinkConfig, sample:
     c.arguments.length === 0
       ? html`<p class="empty">No arguments were recorded.</p>`
       : html`<div class="sides">${c.arguments.map(argument)}</div>`;
+  const named = hasRuleTitle(c.rule);
   const body = html`<header class="hero">
-      <p class="kicker">${c.id} · ${c.rule}${where}</p>
-      <h1>${c.title}</h1>
+      <p class="kicker">${c.severity ?? 'Security issue'} · ${c.rule}${where}</p>
+      <h1>${named ? ruleTitle(c.rule) : c.title}</h1>
+      ${named && html`<p class="sonar-says">SonarQube: “${c.title}”</p>`}
       <p class="tag ${c.outcome}">${OUTCOME_LABELS[c.outcome]}</p>
     </header>
     ${ruling(c)} ${links(c, config)}
@@ -110,7 +117,7 @@ export function casePage(view: RunView, c: CaseView, config: LinkConfig, sample:
         ${c.timeline.map(
           (entry) =>
             html`<li>
-              <time datetime="${entry.at}">${entry.at.slice(11, 19)} UTC</time>
+              <time datetime="${entry.at}">${istTime(entry.at)}</time>
               <strong>${entry.agent}</strong> ${entry.summary}
             </li>`,
         )}

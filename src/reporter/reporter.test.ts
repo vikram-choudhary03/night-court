@@ -166,7 +166,9 @@ describe('events without a case store', () => {
     ]);
     const page = await read('index.html');
     expect(page).toContain('0 fixes merged, 2 cases waiting for you.');
-    expect(page).toContain('dollar cost not reported');
+    expect(page).toContain('no paid usage reported');
+    expect(page).toContain('On GitHub: decide 2 open cases →');
+    expect(page).toContain('about <strong>30 min</strong> of security triage');
     expect(page).toContain('No precedents yet.');
     expect(await read('precedents.html')).toContain('No precedents yet.');
   });
@@ -209,5 +211,61 @@ describe('site index', () => {
 
   it('formats durations', () => {
     expect([duration(20), duration(1139), duration(3900)]).toEqual(['20s', '19m', '1h 5m']);
+  });
+});
+
+describe('morning report story', () => {
+  it('tells the night, the watch, restarts, agents and the approve count', async () => {
+    const at = (minutes: number) =>
+      new Date(Date.parse('2026-12-23T08:00:00Z') + minutes * 60_000).toISOString();
+    await generateReport(
+      inputs([
+        event('run.started', { ts: at(0), data: { totalCases: 2 } }),
+        event('case.opened', { ts: at(1), caseId: 'a', data: { rule: 'python:S4790' } }),
+        event('cost', {
+          ts: at(2),
+          agent: 'judge',
+          data: { model: 'g-pro', inputTokens: 1, outputTokens: 1 },
+        }),
+        event('cost', {
+          ts: at(3),
+          agent: 'judge',
+          data: { model: 'g-lite', inputTokens: 1, outputTokens: 1 },
+        }),
+        event('cost', {
+          ts: at(3),
+          agent: 'judge',
+          data: { model: 'g-lite', inputTokens: 1, outputTokens: 1 },
+        }),
+        event('cost', { ts: at(3), agent: 'judge', data: { bad: true } }),
+        event('ruling', {
+          ts: at(4),
+          caseId: 'a',
+          agent: 'judge',
+          data: { verdict: 'SAFE', confidence: 0.9 },
+        }),
+        event('run.crashed_detected', { ts: at(5) }),
+        event('heartbeat', { ts: at(200), agent: 'bailiff', summary: 'watch' }),
+        event('heartbeat', { ts: at(390), caseId: 'a', agent: 'verifier' }),
+      ]),
+      dir,
+    );
+    const page = await read('index.html');
+    expect(page).toContain('<strong>13:30 IST</strong>');
+    expect(page).toContain('<strong>20:00 IST</strong>');
+    expect(page).toContain('<strong>1</strong> SonarQube re-checks');
+    expect(page).toContain('<strong>1 restart</strong>');
+    expect(page).toContain('On GitHub: approve 1 SAFE verdict →');
+    expect(page).toContain('Weak hash (MD5/SHA-1)');
+    expect(page).toContain('SonarQube: “');
+    expect(page).toContain('<code>g-pro, g-lite · 3 calls</code>');
+    expect(page).toContain('<code>Tirion</code>');
+    const casePage = (await readdir(join(dir, 'case')))[0] ?? '';
+    expect(await read(join('case', casePage))).toContain('IST</time>');
+  });
+
+  it('points to the docket issue when nothing waits', async () => {
+    await generateReport(inputs([event('run.started', { data: { totalCases: 0 } })]), dir);
+    expect(await read('index.html')).toContain('See the GitHub docket issue');
   });
 });

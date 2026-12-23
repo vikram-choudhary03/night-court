@@ -1,5 +1,5 @@
 import { createTestTui, runTui, type RunTuiOptions } from '@json-render/tui';
-import { buildSpec } from './spec.js';
+import { buildSpec, type ViewContext } from './spec.js';
 import { initialViewState, type ViewState } from './state.js';
 
 /** Default headless screen size: what the snapshots use. */
@@ -19,8 +19,13 @@ export function renderScreen(
   state: ViewState,
   columns = SCREEN_COLUMNS,
   rows = SCREEN_ROWS,
+  context: ViewContext = {},
 ): string[] {
-  const tui = createTestTui({ spec: buildSpec(state), columns, rows });
+  const tui = createTestTui({
+    spec: buildSpec(state, { ...context, columns, rows }),
+    columns,
+    rows,
+  });
   tui.settle();
   return tui.screen();
 }
@@ -31,10 +36,18 @@ export function isQuitKey(key: { text: string; name: string }): boolean {
 }
 
 /** Run the view full-screen in the terminal (stdin/stdout unless other streams are given). */
-export function startTerminalView(io: Pick<RunTuiOptions, 'input' | 'output'> = {}): ViewHost {
+export function startTerminalView(
+  io: Pick<RunTuiOptions, 'input' | 'output'> = {},
+  context: ViewContext = {},
+): ViewHost {
+  const withWidth = (): ViewContext => ({
+    ...context,
+    columns: process.stdout.columns,
+    rows: process.stdout.rows,
+  });
   const app = runTui({
     ...io,
-    spec: buildSpec(initialViewState),
+    spec: buildSpec(initialViewState, withWidth()),
     keys: (key) => {
       if (!isQuitKey(key)) return false;
       app.stop();
@@ -43,7 +56,7 @@ export function startTerminalView(io: Pick<RunTuiOptions, 'input' | 'output'> = 
   });
   return {
     show: (state) => {
-      app.session.dispatch({ type: 'spec.set', spec: buildSpec(state) });
+      app.session.dispatch({ type: 'spec.set', spec: buildSpec(state, withWidth()) });
     },
     done: async () => (await app.done()).exitCode,
     stop: () => app.stop(),

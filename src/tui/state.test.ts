@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseCourtEventLine, type CourtEvent } from '../contracts/index.js';
 import { FIXTURE_EVENTS_PATH } from './source.js';
 import {
+  FEED_LIMIT,
   TRANSCRIPT_LIMIT,
   initialViewState,
   isAdjourned,
@@ -221,17 +222,21 @@ describe('reduceCourtEvent', () => {
         summary: 'process exited',
       }),
     ]);
-    expect(crashed.banner).toEqual({ tone: 'warn', text: 'Crash detected: process exited' });
+    expect(crashed.banner).toEqual({
+      tone: 'warn',
+      text: 'The court stopped unexpectedly: resuming where it was',
+    });
     const resumed = fold(
       [ev({ caseId: 'c2', step: 'argue', agent: 'system', type: 'step.resumed' })],
       crashed,
     );
-    expect(resumed.banner).toEqual({ tone: 'info', text: 'Resumed at case #2, step argue' });
+    expect(resumed.banner?.tone).toBe('info');
+    expect(resumed.banner?.text).toMatch(/^Resumed ".+" where it left off$/);
   });
 
   it('names a resume without a case or step plainly', () => {
     const state = fold([ev({ agent: 'system', type: 'step.resumed' })]);
-    expect(state.banner?.text).toBe('Resumed at unknown case, step unknown');
+    expect(state.banner?.text).toBe('Resumed where it left off');
   });
 
   it('finishes the run with its summary', () => {
@@ -271,5 +276,138 @@ describe('adjournment', () => {
     const finished = fold([ev({ agent: 'reporter', type: 'run.finished', summary: 'done' })]);
     expect(markAdjourned(finished)).toBe(finished);
     expect(isAdjourned(finished)).toBe(false);
+  });
+});
+
+describe('facts for the plain-language view', () => {
+  it('keeps the file, severity, both arguments, the concession and the judge reason', () => {
+    const view = fold([
+      ev({
+        caseId: 'k',
+        step: 'intake',
+        agent: 'bailiff',
+        type: 'case.opened',
+        data: { rule: 'python:S4790', file: 'src/a.py', severity: 'HIGH' },
+      }),
+      ev({
+        caseId: 'k',
+        step: 'argue',
+        agent: 'prosecutor',
+        type: 'step.completed',
+        summary: 'prosecution concedes: no attack path',
+      }),
+      ev({
+        caseId: 'k',
+        step: 'argue',
+        agent: 'defender',
+        type: 'step.completed',
+        summary: 'defense: only used for an API signature',
+      }),
+      ev({
+        caseId: 'k',
+        step: 'judge',
+        agent: 'judge',
+        type: 'ruling',
+        data: { verdict: 'SAFE', confidence: 0.9, reasoning: 'Not a password hash.' },
+      }),
+    ]);
+    expect(view.docket[0]).toMatchObject({
+      file: 'src/a.py',
+      severity: 'HIGH',
+      prosecution: 'no attack path',
+      conceded: true,
+      defense: 'only used for an API signature',
+      reasoning: 'Not a password hash.',
+      verdict: 'SAFE',
+    });
+  });
+
+  it('records why a case was parked without a verdict', () => {
+    const view = fold([
+      opened('p'),
+      ev({
+        caseId: 'p',
+        step: 'argue',
+        agent: 'system',
+        type: 'step.completed',
+        summary: 'case failed at argue',
+        data: { status: 'needs_human', error: '429 quota' },
+      }),
+    ]);
+    expect(view.docket[0]).toMatchObject({ status: 'needs_human', failure: '429 quota' });
+  });
+
+  it('counts keep-watch polls but not per-case rechecks', () => {
+    const view = fold([
+      ev({ agent: 'bailiff', type: 'heartbeat', summary: 'watch: 3 open' }),
+      ev({ caseId: 'x', agent: 'verifier', type: 'heartbeat', summary: 'recheck passed' }),
+      ev({ agent: 'bailiff', type: 'heartbeat', summary: 'watch: 3 open' }),
+    ]);
+    expect(view.watchPolls).toBe(2);
+    expect(view.lastWatchAt).toBe(clock);
+  });
+
+  it('feeds only events a viewer cares about, newest last, at most FEED_LIMIT', () => {
+    const events = [
+      ev({ agent: 'investigator', type: 'cost' }),
+      ev({ caseId: 'a', agent: 'judge', type: 'step.started' }),
+      ev({ caseId: 'a', agent: 'judge', type: 'step.completed', summary: 'ruled SAFE' }),
+      ...Array.from({ length: FEED_LIMIT + 2 }, () => opened('a')),
+    ];
+    const view = fold(events);
+    expect(view.feed).toHaveLength(FEED_LIMIT);
+    expect(view.feed.every((item) => item.event.type === 'case.opened')).toBe(true);
+  });
+});
+
+describe('agents at work', () => {
+  it('tracks who is working, their model, what they said, and resets for a new case', () => {
+    const view = fold([
+      opened('a'),
+      ev({ caseId: 'a', step: 'investigate', agent: 'investigator', type: 'step.started' }),
+      ev({ caseId: 'a', agent: 'investigator', type: 'cost', data: { model: 'm-lite' } }),
+      ev({ caseId: 'a', agent: 'judge', type: 'cost', data: { model: 'm-pro' } }),
+      ev({ caseId: 'a', agent: 'judge', type: 'cost', data: {} }),
+    ]);
+    expect(view.agents.bailiff?.status).toBe('done');
+    expect(view.agents.investigator).toMatchObject({ status: 'working', model: 'm-lite' });
+    expect(view.agents.judge).toMatchObject({ status: 'working', model: 'm-pro' });
+
+    const done = fold(
+      [
+        ev({
+          caseId: 'a',
+          agent: 'investigator',
+          type: 'step.completed',
+          summary: 'case file with 4 evidence items',
+        }),
+        opened('b'),
+      ],
+      view,
+    );
+    expect(done.agents.investigator).toMatchObject({ status: 'waiting', model: 'm-lite' });
+  });
+
+  it('marks agents still working as stuck when the case is parked', () => {
+    const view = fold([
+      opened('a'),
+      ev({ caseId: 'a', step: 'argue', agent: 'prosecutor', type: 'step.started' }),
+      ev({ caseId: 'a', step: 'argue', agent: 'system', type: 'step.completed', summary: 'x' }),
+      ev({
+        caseId: 'a',
+        step: 'argue',
+        agent: 'system',
+        type: 'step.completed',
+        data: { status: 'needs_human', error: '429 quota' },
+      }),
+    ]);
+    expect(view.agents.prosecutor).toMatchObject({ status: 'failed', text: '429 quota' });
+    expect(view.agents.bailiff?.status).toBe('done');
+  });
+
+  it('ignores event types that say nothing about an agent', () => {
+    const before = fold([opened('a')]);
+    const after = reduceCourtEvent(before, ev({ caseId: 'a', agent: 'judge', type: 'handoff' }));
+    expect(after.agents).toBe(before.agents);
   });
 });

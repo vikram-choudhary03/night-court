@@ -31,13 +31,14 @@ describe('live view at 80x24', () => {
   it('renders a case under argument with the resume notice', () => {
     const resumed = upTo((event) => event.type === 'step.resumed');
     const text = screenText(resumed);
-    expect(text).toContain('Resumed at case #4, step argue');
+    expect(text).toContain('where it left off');
+    expect(text).not.toContain('step argue');
     expect(text).toMatchSnapshot();
   });
 
   it('renders the crash notice', () => {
     const crashed = upTo((event) => event.type === 'run.crashed_detected');
-    expect(screenText(crashed)).toContain('Crash detected: court process exited during case-4');
+    expect(screenText(crashed)).toContain('The court stopped unexpectedly');
   });
 
   it('renders the adjournment when the court went quiet mid-run', () => {
@@ -52,17 +53,29 @@ describe('live view at 80x24', () => {
     const lines = renderScreen(done);
     expect(lines.length).toBeLessThanOrEqual(SCREEN_ROWS);
     expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(SCREEN_COLUMNS);
-    expect(lines[0]).toContain('case 5/5');
+    expect(lines[2]).toContain('Court adjourned: 5 of 5 judged');
+    expect(lines.join('\n')).toMatchSnapshot();
+  });
+
+  it.each([
+    ['a case under argument', () => upTo((event) => event.type === 'step.resumed')],
+    ['the finished run', () => events.reduce(reduceCourtEvent, initialViewState)],
+  ])('renders %s at 120x35', (_name, build) => {
+    const context = { repo: 'owner/repo', targetHours: 6.5 };
+    const lines = renderScreen(build(), 120, 35, context);
+    expect(lines.length).toBeLessThanOrEqual(35);
+    expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(120);
+    expect(lines.join('\n')).toContain('owner/repo');
     expect(lines.join('\n')).toMatchSnapshot();
   });
 
   it('updates a running session when a new spec is set', () => {
     const tui = createTestTui({ spec: buildSpec(initialViewState) });
     tui.settle();
-    expect(tui.find('Waiting for court events')).not.toBeNull();
+    expect(tui.find('Waiting for the court to open')).not.toBeNull();
     const opened = upTo((event) => event.type === 'case.opened');
     tui.session.dispatch({ type: 'spec.set', spec: buildSpec(opened) });
-    expect(tui.find('python:S4790')).not.toBeNull();
+    expect(tui.find('Weak hash (MD5/SHA-1)')).not.toBeNull();
   });
 });
 
