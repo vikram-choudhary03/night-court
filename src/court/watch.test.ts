@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Case, CourtEvent } from '../contracts/index.js';
 import { findRunDir } from '../log/index.js';
 import { buildRunView } from '../reporter/model.js';
+import { CaseStore } from '../store/index.js';
 import { bySeverity } from './docket.js';
 import { MOCK_DOCKET } from './mockPorts.js';
 import type { NightOptions } from './nightWorkflow.js';
@@ -128,6 +129,41 @@ describe('keep-watch', () => {
     polls(world, [[...MOCK_DOCKET, NEW_ISSUE]]);
     await watch(world, clock());
     expect(opened(await world.events())).toHaveLength(3);
+  });
+
+  it('does not run a failed case again after each poll', async () => {
+    const world = await makeWorld();
+    let attempts = 0;
+    polls(world, [MOCK_DOCKET]);
+    const faked = world.tweak;
+    world.tweak = (ports) => ({
+      ...faked(ports),
+      fix: () => {
+        attempts += 1;
+        return Promise.reject(new Error('fixer broke'));
+      },
+    });
+    await expect(watch(world, clock())).resolves.toMatchObject({ failed: 1 });
+    expect(attempts).toBe(1);
+  });
+
+  it('still hears an issue whose case was only half stored when the court died', async () => {
+    const world = await makeWorld();
+    world.tweak = (ports) => ({
+      ...ports,
+      docket: async (options) => {
+        if (options?.fresh !== true) return ports.docket();
+        const run = await readLatestRun(join(world.root, 'runs'));
+        const cases = new CaseStore({ rootDir: join(world.root, 'state', 'store') });
+        // The case file was written, its checkpoint was not.
+        if (!(await cases.loadCase(run?.runId ?? '', NEW_ISSUE.id))) {
+          await cases.saveCase(run?.runId ?? '', NEW_ISSUE);
+        }
+        return [...MOCK_DOCKET, NEW_ISSUE];
+      },
+    });
+    await watch(world, clock());
+    expect(opened(await world.events())).toContain(NEW_ISSUE.id);
   });
 
   it('keeps the original start time when resumed after a crash', async () => {

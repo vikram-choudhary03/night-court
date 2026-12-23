@@ -123,7 +123,9 @@ async function hear(ctx: CourtContext, caseId: string): Promise<boolean> {
 async function hearAll(ctx: CourtContext, concurrency: number, failed: Set<string>): Promise<void> {
   const pending = (await ctx.checkpoints.listIncomplete(ctx.runId))
     .sort((a, b) => docketIndexOf(a) - docketIndexOf(b))
-    .map((cp) => cp.caseId);
+    .map((cp) => cp.caseId)
+    // A failed case stays unfinished; the watch must not run it again after every poll.
+    .filter((id) => !failed.has(id));
   let killed: CourtKilled | undefined;
   const worker = async (): Promise<void> => {
     for (let id = pending.shift(); id !== undefined && !killed; id = pending.shift()) {

@@ -87,15 +87,18 @@ async function addCase(
   poll: number,
 ): Promise<string | undefined> {
   const stored = await storedCases(ctx);
-  const rounds = stored.filter((c) => c.sonarIssueKey === issue.sonarIssueKey);
-  for (const round of rounds) {
+  let rounds = 0;
+  for (const round of stored.filter((c) => c.sonarIssueKey === issue.sonarIssueKey)) {
     const cp = await ctx.checkpoints.load(ctx.runId, round.id);
+    // A crash between the two writes left no checkpoint: store that round again.
+    if (cp === undefined) continue;
     // Still being heard, or added by this same poll before a crash.
-    if (cp?.nextStep !== 'done' || PollNumberSchema.safeParse(cp.state).data?.poll === poll) {
+    if (cp.nextStep !== 'done' || PollNumberSchema.safeParse(cp.state).data?.poll === poll) {
       return undefined;
     }
+    rounds += 1;
   }
-  const before = rounds.length + ((await heardBefore(ctx, storeRoot, issue.id)) ? 1 : 0);
+  const before = rounds + ((await heardBefore(ctx, storeRoot, issue.id)) ? 1 : 0);
   const id = before === 0 ? issue.id : `${issue.id}-r${before + 1}`;
   const indexes = await Promise.all(
     stored.map(async (c) => {
