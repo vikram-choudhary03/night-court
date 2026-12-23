@@ -1,6 +1,8 @@
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Case, CourtEvent } from '../contracts/index.js';
+import { findRunDir } from '../log/index.js';
 import { buildRunView } from '../reporter/model.js';
 import { bySeverity } from './docket.js';
 import { MOCK_DOCKET } from './mockPorts.js';
@@ -109,6 +111,23 @@ describe('keep-watch', () => {
     const events = await world.events();
     expect(beats(events)[0]?.data).toEqual({ error: 'HTTP 502' });
     expect(opened(events)).toContain('case-MOCK9');
+  });
+
+  it('only takes note at the first poll of a run that recorded no open issues', async () => {
+    const world = await makeWorld();
+    await world.night({ now: clock().now });
+    const latest = await readLatestRun(join(world.root, 'runs'));
+    const dir = (await findRunDir(join(world.root, 'runs'), latest?.runId ?? '')) ?? '';
+    // As a run from before the watch left it: unfinished, and no open issues in run.started.
+    const file = join(dir, 'events.jsonl');
+    const old = (await readFile(file, 'utf8'))
+      .split('\n')
+      .filter((line) => !line.includes('"run.finished"'))
+      .map((line) => line.replace(/,"openIssues":\[[^\]]*\]/, ''));
+    await writeFile(file, old.join('\n'));
+    polls(world, [[...MOCK_DOCKET, NEW_ISSUE]]);
+    await watch(world, clock());
+    expect(opened(await world.events())).toHaveLength(3);
   });
 
   it('keeps the original start time when resumed after a crash', async () => {

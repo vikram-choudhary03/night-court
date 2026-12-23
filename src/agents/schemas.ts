@@ -41,11 +41,28 @@ function evidenceRefs(caseFile: CaseFile) {
 }
 
 export function prosecutionSchema(caseFile: CaseFile) {
-  return z.object({
-    claims,
-    evidenceRefs: evidenceRefs(caseFile),
-    attackPath: text.nullable(),
-  });
+  return z
+    .object({
+      claims: z.array(text).max(12),
+      evidenceRefs: evidenceRefs(caseFile),
+      attackPath: text.nullish(),
+      concedes: z.boolean().default(false),
+      reason: text.nullish(),
+    })
+    .superRefine((reply, ctx) => {
+      const require = (ok: boolean, path: string, message: string): void => {
+        if (!ok) ctx.addIssue({ code: 'custom', path: [path], message });
+      };
+      if (reply.concedes) {
+        require(Boolean(reply.reason), 'reason', 'a concession needs a reason');
+        require(!reply.attackPath, 'attackPath', 'must be null when you concede');
+        return;
+      }
+      const otherwise = 'or set concedes to true with a reason';
+      require(Boolean(reply.attackPath), 'attackPath', `name the attack path, ${otherwise}`);
+      require(reply.claims.length > 0, 'claims', `argue EXPLOITABLE, ${otherwise}`);
+      require(reply.evidenceRefs.length > 0, 'evidenceRefs', `cite evidence, ${otherwise}`);
+    });
 }
 
 export function defenseSchema(caseFile: CaseFile) {

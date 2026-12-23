@@ -39,19 +39,19 @@ export interface WatchOptions {
 interface WatchState {
   /** The last successful poll; none before the first one. */
   last: Poll | undefined;
-  /** Issues open at that poll, or when the docket was made. */
-  open: ReadonlySet<string>;
+  /** Issues open at that poll, or when the docket was made; unknown for runs older than the watch. */
+  open: ReadonlySet<string> | undefined;
   /** Cases whose last recheck failed. */
   readonly failing: Set<string>;
 }
 
 function restore(events: readonly CourtEvent[]): WatchState {
   let last: Poll | undefined;
-  let baseline: string[] = [];
+  let baseline: string[] | undefined;
   const failing = new Set<string>();
   for (const event of events) {
     if (event.type === 'run.started') {
-      baseline = BaselineSchema.safeParse(event.data).data?.openIssues ?? [];
+      baseline = BaselineSchema.safeParse(event.data).data?.openIssues;
     }
     if (event.type !== 'heartbeat') continue;
     last = PollSchema.safeParse(event.data).data ?? last;
@@ -60,7 +60,8 @@ function restore(events: readonly CourtEvent[]): WatchState {
     if (recheck === 'failed') failing.add(event.caseId);
     else failing.delete(event.caseId);
   }
-  return { last, open: new Set(last?.open ?? baseline), failing };
+  const open = last?.open ?? baseline;
+  return { last, open: open && new Set(open), failing };
 }
 
 async function storedCases(ctx: CourtContext): Promise<Case[]> {
@@ -133,7 +134,7 @@ async function recheckAll(
   for (const { courtCase, prNumber } of await mergedFixes(ctx)) {
     const { id, sonarIssueKey: key } = courtCase;
     // One poll of grace after the merge: the analysis of the main branch takes a while.
-    const seen = state.last?.rechecked.includes(id) === true && state.open.has(key);
+    const seen = state.last?.rechecked.includes(id) === true && state.open?.has(key) === true;
     let result;
     try {
       result = await recheckFix(
@@ -179,8 +180,13 @@ async function pollOnce(
   }
   const poll = (state.last?.poll ?? 0) + 1;
   const open = new Set(found.map((c) => c.sonarIssueKey));
+  // With nothing to compare against, the first poll only takes note of what is open.
+  const before = state.open;
   const appeared = found.filter(
-    (c) => !state.open.has(c.sonarIssueKey) && (options.cases?.includes(c.sonarIssueKey) ?? true),
+    (c) =>
+      before !== undefined &&
+      !before.has(c.sonarIssueKey) &&
+      (options.cases?.includes(c.sonarIssueKey) ?? true),
   );
   const added: string[] = [];
   for (const issue of bySeverity(appeared)) {

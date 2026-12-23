@@ -38,7 +38,13 @@ export const SAMPLE_MOCK_SCRIPT: MockScript = {
       evidence: [{ kind: 'note', summary: 'mock model: nothing was investigated' }],
     }),
   prosecutor: () =>
-    JSON.stringify({ claims: ['mock prosecution'], evidenceRefs: ['E1'], attackPath: null }),
+    JSON.stringify({
+      claims: [],
+      evidenceRefs: [],
+      attackPath: null,
+      concedes: true,
+      reason: 'mock model: no attack was looked for',
+    }),
   defender: () => JSON.stringify({ claims: ['mock defense'], evidenceRefs: ['E1'] }),
   judge: () =>
     JSON.stringify({

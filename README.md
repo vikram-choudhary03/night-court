@@ -27,8 +27,9 @@ flowchart TD
   Q --> R
 ```
 
-> **Status (2026-12-22):** the offline and mock commands below have been run. **No real-model run and
-> no official run has happened yet.** The official run log and the docket site are pending; see
+> **Status (2026-12-23):** the offline and mock commands below have been run, and the agents have
+> judged a real issue with a real model ([sample case](docs/sample-case.md)). **No official run has
+> happened yet.** The official run log and the docket site are pending; see
 > [Run log and docket site](#run-log-and-docket-site).
 
 ## Quick start (offline, no keys)
@@ -247,6 +248,7 @@ Override one role with `MODEL_INVESTIGATOR`, `MODEL_PROSECUTOR`, `MODEL_DEFENDER
 | `@future-agi/omega-memory` | 1.9.0                  |
 | `@future-agi/omega` (CLI)  | 1.9.0                  |
 | `@json-render/tui`         | 0.24.0                 |
+| `yaml`                     | 2.9.1                  |
 | Node.js (CI)               | 24                     |
 
 Omega packages come only from the `@future-agi/` npm scope. The `@omega/` scope belongs to an

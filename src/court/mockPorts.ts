@@ -84,11 +84,21 @@ export const MOCK_SCRIPT: MockScript = {
     evidence: [{ kind: 'note', summary: 'mock investigation' }],
   }),
   prosecutor: (prompt) =>
-    JSON.stringify({
-      claims: ['mock prosecution'],
-      evidenceRefs: ['E1'],
-      attackPath: prompt.includes('src/fetch.py') ? 'mock: a network attacker reads it' : null,
-    }),
+    JSON.stringify(
+      prompt.includes('src/fetch.py')
+        ? {
+            claims: ['mock prosecution'],
+            evidenceRefs: ['E1'],
+            attackPath: 'mock: a network attacker reads it',
+          }
+        : {
+            claims: [],
+            evidenceRefs: [],
+            attackPath: null,
+            concedes: true,
+            reason: 'mock: no attacker reaches it',
+          },
+    ),
   defender: reply({ claims: ['mock defense'], evidenceRefs: ['E1'] }),
   judge: judgeReply,
 };
