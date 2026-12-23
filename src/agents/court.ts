@@ -34,6 +34,7 @@ import {
   type Investigation,
 } from './schemas.js';
 import { createRepoTools } from './tools.js';
+import { isWorkflowPath, workflowContext, workflowSummary } from './workflow.js';
 
 /** Starts the only claim of an argument whose agent never gave a valid reply. */
 export const NO_ARGUMENT = 'UNSURE: no valid argument was produced';
@@ -103,7 +104,7 @@ async function baseCaseFile(deps: CourtDeps, courtCase: Case): Promise<CaseFile>
     description = '';
   }
   if (description === '') description = `No description available for rule ${courtCase.rule}.`;
-  return {
+  const file: CaseFile = {
     caseId: courtCase.id,
     flaggedCode: location(flaggedCode),
     callers: [],
@@ -129,6 +130,15 @@ async function baseCaseFile(deps: CourtDeps, courtCase: Case): Promise<CaseFile>
       },
     ],
   };
+  return isWorkflowPath(courtCase.file) ? withWorkflow(deps.repo, file, line) : file;
+}
+
+/** A workflow case is decided by who can run the job, so those facts are read for the court. */
+async function withWorkflow(repo: RepoReader, base: CaseFile, line: number): Promise<CaseFile> {
+  const facts = workflowContext(await repo.readText(base.flaggedCode.file), line);
+  if (facts === undefined) return withNote(base, 'The workflow file could not be parsed');
+  const evidence: EvidenceItem = { id: 'workflow', kind: 'code', summary: workflowSummary(facts) };
+  return { ...base, workflow: facts, evidence: [...base.evidence, evidence] };
 }
 
 function location(slice: CodeLocation): CodeLocation {
@@ -215,7 +225,13 @@ export function createCourtAgents(deps: CourtDeps): CourtAgents {
     const outcome = await callAgent({
       role: 'investigator',
       instructions: INVESTIGATOR_INSTRUCTIONS,
-      prompt: investigatorPrompt(courtCase, base.flaggedCode, base.ruleDescription, request),
+      prompt: investigatorPrompt(
+        courtCase,
+        base.flaggedCode,
+        base.ruleDescription,
+        request,
+        base.workflow,
+      ),
       schema: InvestigationSchema,
       caseId: courtCase.id,
       step: 'investigate',
@@ -242,7 +258,9 @@ export function createCourtAgents(deps: CourtDeps): CourtAgents {
       const outcome: AgentOutcome<{
         claims: string[];
         evidenceRefs: string[];
-        attackPath?: string | null;
+        attackPath?: string | null | undefined;
+        concedes?: boolean;
+        reason?: string | null | undefined;
       }> = await callAgent({
         role,
         instructions: prosecuting ? PROSECUTOR_INSTRUCTIONS : DEFENDER_INSTRUCTIONS,
@@ -262,7 +280,19 @@ export function createCourtAgents(deps: CourtDeps): CourtAgents {
         };
         return { value, summary: NO_ARGUMENT };
       }
-      const { claims, evidenceRefs, attackPath } = outcome.value;
+      const { claims, evidenceRefs, attackPath, concedes, reason } = outcome.value;
+      if (concedes === true && reason) {
+        const said = `Concedes: ${reason}`;
+        const value: Argument = {
+          caseId: caseFile.caseId,
+          side,
+          claims: [said],
+          evidenceRefs,
+          concedes,
+          reason,
+        };
+        return { value, summary: `${side} concedes: ${reason}` };
+      }
       const value: Argument = { caseId: caseFile.caseId, side, claims, evidenceRefs };
       if (attackPath) value.attackPath = attackPath;
       return { value, summary: `${side}: ${claims[0] ?? ''}` };
@@ -274,6 +304,8 @@ export function createCourtAgents(deps: CourtDeps): CourtAgents {
     let why: string | undefined;
     if ([prosecution, defense].some((a) => a.claims[0] === NO_ARGUMENT)) {
       why = 'one side produced no valid argument';
+    } else if (ruling.verdict === 'EXPLOITABLE' && prosecution.concedes === true) {
+      why = 'the prosecution conceded';
     } else if (ruling.verdict === 'EXPLOITABLE' && prosecution.attackPath === undefined) {
       why = 'the prosecution showed no attack path';
     } else if (ruling.confidence < MIN_CONFIDENCE) {

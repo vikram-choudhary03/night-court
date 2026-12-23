@@ -38,7 +38,10 @@ describe('night workflow', () => {
     await expectCleanRun(world);
 
     const events = await world.events();
-    expect(events.find((e) => e.type === 'run.started')?.data).toEqual({ totalCases: 3 });
+    expect(events.find((e) => e.type === 'run.started')?.data).toEqual({
+      totalCases: 3,
+      openIssues: ['MOCK1', 'MOCK2', 'MOCK3'],
+    });
     expect(events.find((e) => e.type === 'case.opened')?.data?.['rule']).toBe('python:S4790');
     expect(events.find((e) => e.type === 'ruling')?.data).toMatchObject({
       rule: 'python:S4790',

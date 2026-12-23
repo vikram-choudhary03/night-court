@@ -4,12 +4,16 @@ import { openRunPorts, runNight, type NightOptions, type NightResult } from '../
 import { resolveRunsRoot } from '../log/index.js';
 
 export const COURT_USAGE = `Usage: npm run court -- [--new] [--mock-models] [--limit <n>] [--concurrency <n>]
+                        [--min-hours <n>] [--case <sonarIssueKey>]...
 
   (no flags)        resume the latest run, or start the first one
   --new             start a fresh run
   --mock-models     offline dry run: mock docket, models, fixer and GitHub
   --limit <n>       put at most n cases on a new docket
   --concurrency <n> hear n cases at once (default 1)
+  --min-hours <n>   keep watch until n hours after the run started: every 10 minutes, hear new or
+                    reopened issues and re-check merged fixes
+  --case <key>      with --new: hear only this SonarQube issue (repeatable)
 
 A real run needs MODEL_PROVIDER, its API key, SONAR_TOKEN, SONAR_ORG, SONAR_TARGET_PROJECT,
 TARGET_REPO_DIR (a clean checkout) and TARGET_GH_REPO (owner/name). It opens and merges real PRs.`;
@@ -30,6 +34,13 @@ function positive(value: string | undefined, name: string): number | undefined {
   return n;
 }
 
+function hours(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) throw new Error('--min-hours must be a positive number');
+  return n;
+}
+
 function parseCourtArgs(args: readonly string[]) {
   const { values } = parseArgs({
     args: [...args],
@@ -38,12 +49,19 @@ function parseCourtArgs(args: readonly string[]) {
       'mock-models': { type: 'boolean', default: false },
       limit: { type: 'string' },
       concurrency: { type: 'string' },
+      'min-hours': { type: 'string' },
+      case: { type: 'string', multiple: true },
       help: { type: 'boolean', short: 'h', default: false },
     },
     strict: true,
     allowPositionals: false,
   });
+  if (values.case !== undefined && !values.new) {
+    throw new Error('--case chooses the docket of a new run; use it with --new');
+  }
   return {
+    cases: values.case,
+    minHours: hours(values['min-hours']),
     fresh: values.new,
     mock: values['mock-models'],
     limit: positive(values.limit, 'limit'),
@@ -86,6 +104,8 @@ export async function courtMain(args: readonly string[], deps: CourtCliDeps = {}
       mock: options.mock,
       limit: options.limit,
       concurrency: options.concurrency,
+      cases: options.cases,
+      minHours: options.minHours,
       open: openRunPorts({ mockRoot: deps.mockRoot, env }),
     });
     out(describe(result));

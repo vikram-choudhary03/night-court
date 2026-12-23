@@ -45,6 +45,8 @@ export interface SonarClientOptions {
 export interface SearchOptions {
   /** Only issues carrying any of these tags (e.g. `former-hotspot`). */
   tags?: readonly string[];
+  /** Skip the run's response cache: the keep-watch must see today's issues. */
+  fresh?: boolean;
 }
 
 export interface AcceptResult {
@@ -121,7 +123,7 @@ export function createSonarClient(options: SonarClientOptions = {}): SonarClient
 
   async function searchSecurityIssues(
     projectKey: string,
-    { tags = [] }: SearchOptions = {},
+    { tags = [], fresh = false }: SearchOptions = {},
   ): Promise<Case[]> {
     const params: Record<string, string> = {
       componentKeys: projectKey,
@@ -137,6 +139,7 @@ export function createSonarClient(options: SonarClientOptions = {}): SonarClient
         'api/issues/search',
         { ...params, p: String(page) },
         SonarIssuesSearchSchema,
+        { cache: !fresh },
       );
       for (const issue of result.issues) {
         const mapped = issueToCase(issue, projectKey);

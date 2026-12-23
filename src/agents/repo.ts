@@ -55,6 +55,8 @@ export type SearchResult = {
 
 export interface RepoReader {
   readFile(path: string, range?: Partial<LineRange>): Promise<FileSlice>;
+  /** A whole file, for code that parses it. Confined like `readFile`; never sent to a model as is. */
+  readText(path: string): Promise<string>;
   /** Literal (not regex) substring search. */
   search(pattern: string): Promise<SearchResult>;
   gitBlame(path: string, line: number): Promise<string>;
@@ -211,6 +213,13 @@ export function createRepoReader(rootDir: string, options: RepoReaderOptions = {
 
   return {
     readFile: read,
+
+    async readText(path) {
+      const { full } = await confine(path);
+      const lines = await readLines(full);
+      if (lines === undefined) throw new RepoAccessError(`not a readable text file: ${path}`);
+      return lines.join('\n');
+    },
 
     async search(pattern) {
       if (pattern.trim() === '') throw new RepoAccessError('search pattern must not be empty');

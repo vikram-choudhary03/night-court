@@ -58,7 +58,9 @@ export function createRealRunPorts(options: RealPortsOptions): {
   });
   const repo = createRepoReader(settings.TARGET_REPO_DIR);
   const ports: CourtPorts = {
-    docket: () => sonar.searchSecurityIssues(settings.SONAR_TARGET_PROJECT),
+    // The watch asks for fresh answers; a cached page would hide new issues all night.
+    docket: (options) =>
+      sonar.searchSecurityIssues(settings.SONAR_TARGET_PROJECT, { fresh: options?.fresh === true }),
     createAgents: (log, onMoreEvidence) =>
       createCourtAgents({
         repo,

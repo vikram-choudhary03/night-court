@@ -40,7 +40,7 @@ export interface VerifierPorts {
 /** Everything outside the court: the only place where mock and real runs differ. */
 export interface CourtPorts {
   /** The open security issues of the target project. */
-  readonly docket: () => Promise<Case[]>;
+  readonly docket: (options?: { readonly fresh?: boolean }) => Promise<Case[]>;
   readonly createAgents: (log: LogFn, onMoreEvidence: (file: CaseFile) => unknown) => CourtAgents;
   readonly precedents: PrecedentPort;
   readonly fix: FixPortFn;

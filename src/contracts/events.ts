@@ -17,6 +17,8 @@ export const COURT_EVENT_TYPES = [
   'run.crashed_detected',
   'run.finished',
   'cost',
+  /** One line per keep-watch poll, and a case line when a merged fix is re-checked. */
+  'heartbeat',
 ] as const;
 
 export const CourtEventTypeSchema = z.enum(COURT_EVENT_TYPES);

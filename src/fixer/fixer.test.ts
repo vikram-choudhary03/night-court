@@ -13,6 +13,7 @@ import {
   memoryCheckpoint,
   type Kit,
 } from './testkit.js';
+import { caseIdFor } from '../sonar/index.js';
 
 let kit: Kit;
 const input = { case: CASE, ruling: RULING, attempt: 1 };
@@ -231,6 +232,12 @@ describe('checkout safety and warnings', () => {
 });
 
 describe('mock mode', () => {
+  it('gives a reopened case its own branch', async () => {
+    const reopened = { ...CASE, id: `${caseIdFor(CASE.sonarIssueKey)}-r2` };
+    const res = await fix({ ...input, case: reopened }, baseDeps(kit, { mode: 'mock' }));
+    expect(res.branch).toBe(`${BRANCH}-r2`);
+  });
+
   it('fabricates a deterministic PR number and touches nothing', async () => {
     const cp = memoryCheckpoint();
     const { events, onEvent } = collectEvents();

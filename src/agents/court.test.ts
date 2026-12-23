@@ -157,9 +157,34 @@ describe('advocates', () => {
     expect(recorded.prompts[0]).toMatchSnapshot();
   });
 
-  it('lets the prosecutor admit there is no attack path', async () => {
-    const recorded = scripted({ prosecutor: [json({ ...PROSECUTION, attackPath: null })] });
-    expect(await court(recorded).prosecute(CASE_FILE)).not.toHaveProperty('attackPath');
+  it('lets the prosecutor concede with a reason, and logs it', async () => {
+    const concession = { claims: [], evidenceRefs: [], attackPath: null, concedes: true };
+    const recorded = scripted({
+      prosecutor: [json({ ...concession, reason: 'the hash only names cache entries' })],
+    });
+    const argument = await court(recorded).prosecute(CASE_FILE);
+    expect(argument).toMatchObject({
+      concedes: true,
+      reason: 'the hash only names cache entries',
+      claims: ['Concedes: the hash only names cache entries'],
+    });
+    expect(argument).not.toHaveProperty('attackPath');
+    expect(recorded.events.at(-1)?.summary).toBe(
+      'prosecution concedes: the hash only names cache entries',
+    );
+  });
+
+  it.each([
+    ['no attack path and no concession', { ...PROSECUTION, attackPath: null }, 'concedes'],
+    [
+      'a concession without a reason',
+      { ...PROSECUTION, attackPath: null, concedes: true },
+      'reason',
+    ],
+  ])('sends back %s', async (_name, reply, problem) => {
+    const recorded = scripted({ prosecutor: [json(reply), json(PROSECUTION)] });
+    expect(await court(recorded).prosecute(CASE_FILE)).toEqual(prosecution);
+    expect(recorded.prompts[1]).toContain(problem);
   });
 
   it('retries an unknown evidence reference and then accepts a fixed reply', async () => {
@@ -222,6 +247,12 @@ describe('judge', () => {
       { ...RULING, verdict: 'EXPLOITABLE' },
       { ...prosecution, attackPath: undefined },
       'no attack path',
+    ],
+    [
+      'a conceded prosecution',
+      { ...RULING, verdict: 'EXPLOITABLE' },
+      { ...prosecution, attackPath: undefined, concedes: true, reason: 'none' },
+      'conceded',
     ],
     ['a missing argument', RULING, { ...prosecution, claims: [NO_ARGUMENT] }, 'no valid argument'],
   ])('downgrades to UNSURE on %s', async (_name, reply, side, why) => {

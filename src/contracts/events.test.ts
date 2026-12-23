@@ -34,8 +34,8 @@ describe('CourtEventSchema', () => {
     expect(CourtEventSchema.safeParse(runEvent).success).toBe(true);
   });
 
-  it('has all 15 event types', () => {
-    expect(COURT_EVENT_TYPES).toHaveLength(15);
+  it('has all 16 event types', () => {
+    expect(COURT_EVENT_TYPES).toHaveLength(16);
     const costData = { model: 'claude-haiku-5-5', inputTokens: 10, outputTokens: 2 };
     for (const type of COURT_EVENT_TYPES) {
       const data = type === 'cost' ? costData : validEvent.data;

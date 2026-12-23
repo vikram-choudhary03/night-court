@@ -56,6 +56,13 @@ describe('ArgumentSchema', () => {
     attackPath: 'Collide two URLs to poison the cache.',
   };
 
+  it('accepts a concession only with a reason', () => {
+    const { attackPath: _a, ...base } = prosecution;
+    expect(ArgumentSchema.safeParse({ ...base, concedes: true }).success).toBe(false);
+    const conceded = { ...base, concedes: true, reason: 'the string is a namespace id' };
+    expect(ArgumentSchema.parse(conceded)).toEqual(conceded);
+  });
+
   it('accepts a prosecution argument with an attack path', () => {
     expect(ArgumentSchema.parse(prosecution)).toEqual(prosecution);
   });

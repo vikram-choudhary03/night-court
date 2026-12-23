@@ -37,11 +37,15 @@ const ARGUMENT_RULES = [
 ];
 
 export const PROSECUTOR_INSTRUCTIONS = [
-  'You are the prosecutor of a code security court. You argue that the flagged code is EXPLOITABLE.',
-  'You must name a concrete attack path (who controls which input, how it reaches the code, what they',
-  'gain) or set attackPath to null and admit that the case file shows none.',
+  'You are the prosecutor of a code security court. Argue the strongest good-faith case that the flagged',
+  "code is EXPLOITABLE, from the evidence. Never argue that it is safe: that is the defender's job.",
+  'Name a concrete attack path (who controls which input, how it reaches the code, what they gain) and',
+  'cite the evidence for it.',
+  'If you honestly find no attack path, concede: set concedes to true and attackPath to null, and say in',
+  'reason what rules an attack out. Do not invent one.',
   ...ARGUMENT_RULES,
-  `${JSON_ONLY} Shape: {"claims": [string], "evidenceRefs": [string], "attackPath": string|null}`,
+  `${JSON_ONLY} Shape: {"claims": [string], "evidenceRefs": [string], "attackPath": string|null,`,
+  ' "concedes": boolean, "reason": string|null}',
 ].join('\n');
 
 export const DEFENDER_INSTRUCTIONS = [
@@ -56,6 +60,10 @@ export const JUDGE_INSTRUCTIONS = [
   'You are the judge of a code security court. Rule EXPLOITABLE, SAFE or UNSURE.',
   'Rule UNSURE whenever the evidence is thin, contradictory or does not show the data source.',
   'EXPLOITABLE needs a concrete attack path supported by the case file.',
+  'The prosecution may concede (concedes: true, with a reason). Weigh that, but check it against the',
+  'evidence: a concession alone does not show the code is safe.',
+  'For a GitHub Actions case, case_file.workflow holds the triggers, permissions, secrets, fork',
+  'exposure and flagged step, read from the workflow file by code. Use them.',
   'Assign exactly one pattern from this list, using "other" when none fits:',
   PRECEDENT_PATTERNS.join(', '),
   'You must cite, by id in citedPrecedents, every precedent that matches this rule and pattern, and you',
@@ -84,6 +92,7 @@ export function investigatorPrompt(
   flagged: CodeLocation,
   ruleDescription: string,
   request?: string,
+  workflow?: CaseFile['workflow'],
 ): string {
   const parts = [
     'Investigate this SonarQube security issue.',
@@ -97,6 +106,7 @@ export function investigatorPrompt(
     dataBlock('flagged_code', flagged),
     dataBlock('rule_description', ruleDescription),
   ];
+  if (workflow !== undefined) parts.push(dataBlock('workflow', workflow));
   if (request !== undefined) {
     parts.push(
       'The judge asks for more evidence. Look for exactly this:',
