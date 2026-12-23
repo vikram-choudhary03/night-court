@@ -1,0 +1,6 @@
+429 threw Error 429 undefined [ 'status', 'retryAfterMs', 'errorType', 'refused' ]
+  cause: undefined Model provider p failed: 429 [{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message"
+  requests 1 ms 76
+503 threw Error 503 undefined [ 'status', 'retryAfterMs', 'errorType', 'refused' ]
+  cause: undefined Model provider p failed: 503 [{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message"
+  requests 1 ms 10

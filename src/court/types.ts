@@ -8,6 +8,7 @@ import type {
   Ruling,
 } from '../contracts/index.js';
 import type { FixInput } from '../fixer/index.js';
+import type { ModelAvailability } from '../models/index.js';
 import type { SimilarQuery } from '../precedents/index.js';
 import type { CaseStore, CheckpointStore, StepLedger } from '../store/index.js';
 import type { GhPort, SonarPort } from '../verifier/index.js';
@@ -41,7 +42,11 @@ export interface VerifierPorts {
 export interface CourtPorts {
   /** The open security issues of the target project. */
   readonly docket: (options?: { readonly fresh?: boolean }) => Promise<Case[]>;
-  readonly createAgents: (log: LogFn, onMoreEvidence: (file: CaseFile) => unknown) => CourtAgents;
+  readonly createAgents: (
+    log: LogFn,
+    onMoreEvidence: (file: CaseFile) => unknown,
+    availability?: ModelAvailability,
+  ) => CourtAgents;
   readonly precedents: PrecedentPort;
   readonly fix: FixPortFn;
   readonly verifier: VerifierPorts;
@@ -66,6 +71,8 @@ export interface CourtContext {
   readonly runId: string;
   readonly ports: CourtPorts;
   readonly journal: Journal;
+  /** Models out of quota, shared by every case of the run. */
+  readonly models: ModelAvailability;
   readonly cases: CaseStore;
   readonly checkpoints: CheckpointStore;
   readonly ledger: StepLedger;

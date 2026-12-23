@@ -181,6 +181,7 @@ const FEED_TYPES: ReadonlySet<CourtEvent['type']> = new Set([
   'step.resumed',
   'run.finished',
   'heartbeat',
+  'model.fallback',
 ]);
 
 function isFeedWorthy(event: CourtEvent): boolean {

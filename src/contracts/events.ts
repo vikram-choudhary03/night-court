@@ -19,6 +19,8 @@ export const COURT_EVENT_TYPES = [
   'cost',
   /** One line per keep-watch poll, and a case line when a merged fix is re-checked. */
   'heartbeat',
+  /** A model refused a call (429 or 503) and the next one of its chain takes over. */
+  'model.fallback',
 ] as const;
 
 export const CourtEventTypeSchema = z.enum(COURT_EVENT_TYPES);

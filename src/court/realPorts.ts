@@ -61,11 +61,12 @@ export function createRealRunPorts(options: RealPortsOptions): {
     // The watch asks for fresh answers; a cached page would hide new issues all night.
     docket: (options) =>
       sonar.searchSecurityIssues(settings.SONAR_TARGET_PROJECT, { fresh: options?.fresh === true }),
-    createAgents: (log, onMoreEvidence) =>
+    createAgents: (log, onMoreEvidence, availability) =>
       createCourtAgents({
         repo,
         log,
         onMoreEvidence,
+        availability,
         createModel,
         ruleDescription: async (rule) =>
           (await sonar.getRule(rule, settings.SONAR_ORG)).description,

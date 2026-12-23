@@ -2,7 +2,7 @@
  * The four court agents. Models propose; code checks: snippets are read from disk, citations must name
  * real evidence and precedents, and anything invalid or unsupported ends as UNSURE.
  */
-import { createModel, loadModelConfig } from '../models/index.js';
+import { createModel, loadModelConfig, ModelAvailability } from '../models/index.js';
 import {
   CaseFileSchema,
   RulingSchema,
@@ -54,6 +54,10 @@ export interface CourtDeps {
   readonly ruleDescription?: (ruleKey: string) => Promise<string>;
   /** Told about the enlarged case file when the judge asked for more evidence. */
   readonly onMoreEvidence?: (caseFile: CaseFile) => unknown;
+  /** Which models are out of quota; pass one per run. */
+  readonly availability?: ModelAvailability | undefined;
+  /** Waits before a model is asked again; injectable for tests. */
+  readonly sleep?: (ms: number) => Promise<void>;
 }
 
 export interface CourtAgents {
@@ -70,7 +74,7 @@ export interface CourtAgents {
 
 export function defaultModelFactory(env: NodeJS.ProcessEnv = process.env): ModelFactory {
   const config = loadModelConfig(env);
-  return (role) => createModel(role, config, { maxTokens: 4096 });
+  return (role, modelName) => createModel(role, config, { maxTokens: 4096, modelName });
 }
 
 /** Where the path alone settles it; otherwise the investigator's answer stands. */
@@ -203,6 +207,8 @@ export function createCourtAgents(deps: CourtDeps): CourtAgents {
   const createRoleModel = deps.createModel ?? defaultModelFactory();
   const { log, repo } = deps;
   const tools = createRepoTools(repo);
+  const availability = deps.availability ?? new ModelAvailability();
+  const retries = { availability, sleep: deps.sleep };
 
   async function step<T>(
     agentName: 'investigator' | 'prosecutor' | 'defender' | 'judge',
@@ -223,6 +229,7 @@ export function createCourtAgents(deps: CourtDeps): CourtAgents {
     request?: string,
   ): Promise<CaseFile> {
     const outcome = await callAgent({
+      ...retries,
       role: 'investigator',
       instructions: INVESTIGATOR_INSTRUCTIONS,
       prompt: investigatorPrompt(
@@ -262,6 +269,7 @@ export function createCourtAgents(deps: CourtDeps): CourtAgents {
         concedes?: boolean;
         reason?: string | null | undefined;
       }> = await callAgent({
+        ...retries,
         role,
         instructions: prosecuting ? PROSECUTOR_INSTRUCTIONS : DEFENDER_INSTRUCTIONS,
         prompt: advocatePrompt(caseFile),
@@ -348,6 +356,7 @@ export function createCourtAgents(deps: CourtDeps): CourtAgents {
     return step('judge', 'judge', caseId, async () => {
       const ask = (file: CaseFile, mayRequestEvidence: boolean) =>
         callAgent({
+          ...retries,
           role: 'judge',
           instructions: JUDGE_INSTRUCTIONS,
           prompt: judgePrompt(file, prosecution, defense, usable, mayRequestEvidence),

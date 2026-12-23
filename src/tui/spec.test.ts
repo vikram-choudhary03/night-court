@@ -353,6 +353,14 @@ describe('feedLine', () => {
     [{ type: 'run.crashed_detected' }, 'Crash detected'],
     [{ type: 'step.resumed', caseId: 'a' }, 'Resumed "Weak hash'],
     [{ type: 'run.finished' }, 'Court adjourned'],
+    [
+      { type: 'model.fallback', agent: 'judge', data: { to: 'gemini-x' } },
+      'Agent Judge: AI model unavailable, switching to gemini-x',
+    ],
+    [
+      { type: 'model.fallback', agent: 'judge', data: { to: null } },
+      'AI model unavailable, no backup model is left',
+    ],
     [{ type: 'heartbeat', summary: 'watch: 40 open issue(s)' }, 'Watch check: 40 open issue(s)'],
     [{ type: 'heartbeat', caseId: 'a' }, 'Re-checked the merged fix'],
     [
@@ -614,6 +622,7 @@ describe('feed colours', () => {
     [{ type: 'step.completed', agent: 'system', caseId: 'x', summary: '429' }, PALETTE.red],
     [{ type: 'heartbeat', summary: 'watch: 3' }, PALETTE.cyan],
     [{ type: 'step.resumed', caseId: 'x' }, PALETTE.cyan],
+    [{ type: 'model.fallback' }, PALETTE.yellow],
     [{ type: 'run.started', summary: 'x' }, PALETTE.gold],
     [{ type: 'case.opened', caseId: 'x' }, PALETTE.white],
   ])('colours %o', (extra, colour) => {

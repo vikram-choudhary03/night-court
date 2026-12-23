@@ -238,6 +238,26 @@ Investigator, clerk and reporter use `MODEL_FAST`; prosecutor, defender and judg
 Override one role with `MODEL_INVESTIGATOR`, `MODEL_PROSECUTOR`, `MODEL_DEFENDER`, `MODEL_JUDGE`,
 `MODEL_CLERK` or `MODEL_REPORTER`. Agents build models through `src/models/` and never name a provider.
 
+### When a model refuses
+
+`MODEL_FALLBACK` lists backup models of the same provider, tried in order; `MODEL_<ROLE>_FALLBACK`
+replaces it for one role. A Gemini example:
+
+```sh
+MODEL_PROVIDER=openai-compatible
+MODEL_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+MODEL_FAST=gemini-3.5-flash-lite
+MODEL_STRONG=gemini-3.6-flash
+MODEL_FALLBACK=gemini-3.5-flash,gemini-3.5-flash-lite
+```
+
+- HTTP 429 or 503 with a wait of up to 120 s (or none named): the same model is retried up to 3 times,
+  then the next one takes over.
+- A longer wait (a daily quota): the model is skipped for the rest of the run until that time.
+- Every switch is logged as a `model.fallback` event, which the minutes show.
+- Only when every model of the chain is exhausted does the case go to a human. Keep-watch hears it
+  again on a later poll once a model is available.
+
 ## Pinned versions
 
 | Tool                       | Version                |

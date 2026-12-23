@@ -441,3 +441,20 @@ Versions used throughout: Tirion `0.5.0.983+a793bae22837`; Omega `@future-agi/om
 - **Suggestion:** accept a time of day and timezone for `daily`; make telemetry opt-in or end with the command.
 - **Severity:** minor.
 - **Evidence:** [`omega-cli-due-run/`](docs/feedback-evidence/omega-cli-due-run/)
+
+### O11. A 429's `retryDelay` in the response body is not put on the error
+
+- **Date / version:** 2026-12-23, `@future-agi/omega-core` 1.9.0 (`ChatCompletionsCompatibleProvider`).
+- **Docs say:** `model-provider-http-error.d.ts` puts `retryAfterMs` on the error for the retry wrapper
+  to read, and exports `retryAfterMsFromHeaders` (headers only).
+- **What happened:** Gemini names the wait in the body (`RetryInfo`, `"retryDelay":"7166s"`), so a spent
+  daily quota reaches the caller with no wait at all:
+  ```
+  429 threw Error 429 undefined [ 'status', 'retryAfterMs', 'errorType', 'refused' ]
+  ```
+- **Repro:** copy [`probe.mts.txt`](docs/feedback-evidence/omega-retry-delay-body/probe.mts.txt) to a
+  `.mts` file inside this repo and run it with `npx tsx`.
+- **Workaround:** `src/models/fallback.ts` reads the delay out of the error message.
+- **Suggestion:** fill `retryAfterMs` from `google.rpc.RetryInfo` when there is no `Retry-After` header.
+- **Severity:** minor.
+- **Evidence:** [`omega-retry-delay-body/`](docs/feedback-evidence/omega-retry-delay-body/)

@@ -159,8 +159,8 @@ function delayed(ports: CourtPorts, ms: number): CourtPorts {
   const { precedents, verifier } = ports;
   return {
     docket: slow(ms, ports.docket),
-    createAgents: (log, onMoreEvidence) => {
-      const agents = ports.createAgents(log, onMoreEvidence);
+    createAgents: (log, onMoreEvidence, availability) => {
+      const agents = ports.createAgents(log, onMoreEvidence, availability);
       return {
         investigate: slow(ms, (courtCase) => agents.investigate(courtCase)),
         prosecute: slow(ms, (file) => agents.prosecute(file)),
@@ -208,11 +208,12 @@ export async function createMockRunPorts(
   const repo = createRepoReader(repoDir);
   const ports: CourtPorts = {
     docket: () => Promise.resolve([...MOCK_DOCKET]),
-    createAgents: (log, onMoreEvidence) =>
+    createAgents: (log, onMoreEvidence, availability) =>
       createCourtAgents({
         repo,
         log,
         onMoreEvidence,
+        availability,
         createModel: (role) => createModel(role, config, { mockScript: MOCK_SCRIPT }),
       }),
     precedents: new PrecedentMemory({ storePath: join(root, 'precedents', 'precedents.json') }),
