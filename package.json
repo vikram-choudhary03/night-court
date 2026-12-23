@@ -19,7 +19,7 @@
     "watch": "tsx src/cli/watch.ts",
     "report": "tsx src/cli/report.ts",
     "sample-case": "tsx scripts/sample-case.ts",
-    "omega-check": "test -n \"$ANTHROPIC_API_KEY\" || { echo 'omega-check: set ANTHROPIC_API_KEY' >&2; exit 1; }; tsx spikes/omega/handoff.ts && tsx spikes/omega/parallel-branch.ts",
+    "omega-check": "tsx src/cli/omegaCheck.ts",
     "notify": "tsx src/cli/notify.ts",
     "night": "tsx src/cli/night.ts",
     "docket": "tsx src/cli/docket.ts",
@@ -35,6 +35,7 @@
     "@future-agi/omega-sdk": "1.9.0",
     "@json-render/tui": "0.24.0",
     "@modelcontextprotocol/sdk": "1.32.3",
+    "yaml": "2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

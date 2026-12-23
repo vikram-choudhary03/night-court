@@ -1,34 +1,33 @@
 /**
  * Shared model setup for the Omega spikes.
  *
- * With ANTHROPIC_API_KEY set, agents run on Anthropic through `AnthropicMessagesProvider` (MODEL_FAST /
- * MODEL_STRONG). Without it, they run on `functionModel` from `@future-agi/omega-core/testing`, Omega's
- * keyless test double, so the workflow mechanics are still exercised. The key is only read at request
- * time through the provider's `token` resolver and is never written anywhere.
+ * With a model provider configured (MODEL_PROVIDER or a key, read as the court reads them), agents run
+ * on it through `src/models`. Otherwise they run on `functionModel` from
+ * `@future-agi/omega-core/testing`, Omega's keyless test double, so the workflow mechanics are still
+ * exercised.
  */
 import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { AnthropicMessagesProvider, type ModelProvider } from '@future-agi/omega-core';
+import type { ModelProvider } from '@future-agi/omega-core';
 import { functionModel, type ScriptedTurnFunction } from '@future-agi/omega-core/testing';
-import { z } from 'zod';
+import { createModel, loadModelConfig, type ModelConfig } from '../../src/models/index.js';
 
-const optionalNonEmpty = z.preprocess(
-  (value) => (value === '' ? undefined : value),
-  z.string().min(1).optional(),
-);
+/** The real provider to use, or undefined for the test double. */
+export function liveConfig(env: NodeJS.ProcessEnv): ModelConfig | undefined {
+  const configured = ['MODEL_PROVIDER', 'MODEL_API_KEY', 'ANTHROPIC_API_KEY'].some((name) =>
+    env[name]?.trim(),
+  );
+  if (!configured) return undefined;
+  const config = loadModelConfig(env);
+  return config.provider === 'mock' ? undefined : config;
+}
 
-const SpikeEnvSchema = z.object({
-  ANTHROPIC_API_KEY: optionalNonEmpty,
-  MODEL_FAST: optionalNonEmpty.transform((value) => value ?? 'claude-haiku-5-5'),
-  MODEL_STRONG: optionalNonEmpty.transform((value) => value ?? 'claude-sonnet-5-5'),
-});
+const config = liveConfig(process.env);
 
-export const spikeEnv = SpikeEnvSchema.parse(process.env);
-
-export type ModelMode = 'live-anthropic' | 'mock-functionModel';
+export type ModelMode = `live-${string}` | 'mock-functionModel';
 
 export const modelMode: ModelMode =
-  spikeEnv.ANTHROPIC_API_KEY === undefined ? 'mock-functionModel' : 'live-anthropic';
+  config === undefined ? 'mock-functionModel' : `live-${config.provider}`;
 
 export interface SpikeModel {
   readonly provider: ModelProvider;
@@ -43,19 +42,14 @@ export interface SpikeModel {
  * reply (text, or a reply with tool calls).
  */
 export function spikeModel(tier: 'fast' | 'strong', mock: ScriptedTurnFunction): SpikeModel {
-  const modelName = tier === 'fast' ? spikeEnv.MODEL_FAST : spikeEnv.MODEL_STRONG;
-  const id = `spike-${tier}`;
-  if (modelMode === 'live-anthropic') {
-    const provider = new AnthropicMessagesProvider({
-      id,
-      model: modelName,
-      authMode: 'apiKey',
-      // Resolved at egress from the environment; never stored.
-      token: () => SpikeEnvSchema.parse(process.env).ANTHROPIC_API_KEY ?? '',
-      maxTokens: 512,
-    });
+  if (config !== undefined) {
+    // The court's fast and strong tiers; room for models that reason before they answer.
+    const role = tier === 'fast' ? 'investigator' : 'judge';
+    const { provider, id, modelName } = createModel(role, config, { maxTokens: 4096 });
     return { provider, id, mode: modelMode, modelName };
   }
+  const id = `spike-${tier}`;
+  const modelName = tier === 'fast' ? 'claude-haiku-5-5' : 'claude-sonnet-5-5';
   return { provider: functionModel({ id, respond: mock }), id, mode: modelMode, modelName };
 }
 

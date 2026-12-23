@@ -16,7 +16,9 @@ import {
   type SubagentRunInput,
 } from '@future-agi/omega-core';
 import { z } from 'zod';
-import { spikeDataDir, spikeEnv } from './models.js';
+import { spikeDataDir } from './models.js';
+
+const anthropicKey = process.env['ANTHROPIC_API_KEY'] || undefined;
 
 const TIMEOUT_MS = 900_000;
 const dir = spikeDataDir('shell-worker', { reset: true });
@@ -60,8 +62,8 @@ const profile = createShellSubagentProfile({
 // Explicit env: only what we pass reaches the worker. The key is copied from process.env at call
 // time when it is set; it is never written to disk or printed.
 const explicitEnv: Record<string, string> = { SPIKE_EXPLICIT: 'passed-explicitly' };
-if (spikeEnv.ANTHROPIC_API_KEY !== undefined) {
-  explicitEnv['ANTHROPIC_API_KEY'] = spikeEnv.ANTHROPIC_API_KEY;
+if (anthropicKey !== undefined) {
+  explicitEnv['ANTHROPIC_API_KEY'] = anthropicKey;
 }
 
 function sandbox(policyTimeoutMs: number | undefined): LocalSandbox {
@@ -98,7 +100,7 @@ function describe(
   console.log(`  task read from stdin: ${JSON.stringify(report.task)}`);
   console.log(
     `  sees SPIKE_EXPLICIT=${report.sawExplicitVar} SPIKE_HOST_ONLY=${report.sawHostOnlyVar} ` +
-      `ANTHROPIC_API_KEY=${report.sawAnthropicKey} (key set in parent: ${spikeEnv.ANTHROPIC_API_KEY !== undefined})`,
+      `ANTHROPIC_API_KEY=${report.sawAnthropicKey} (key set in parent: ${anthropicKey !== undefined})`,
   );
   console.log(`  env names visible: ${report.envNames.join(', ')}`);
 }

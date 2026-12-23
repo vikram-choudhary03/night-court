@@ -72,6 +72,21 @@ npm run court                      # resume the latest run after a crash
 npm run watch                      # follow the latest run
 ```
 
+| Flag                     | Effect                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| `--limit <n>`            | At most `n` cases, most severe first (BLOCKER, HIGH, MEDIUM, LOW)               |
+| `--case <sonarIssueKey>` | With `--new`: hear only this issue, even if already ruled. Repeatable           |
+| `--min-hours <n>`        | When the docket is done, keep watch until `n` hours after the run first started |
+
+On watch, the court asks SonarQube every 10 minutes for new or reopened security issues and hears
+them, and looks again at every merged fix: a PR that is no longer merged, or an issue still open one
+poll later, sends the case back to a person. Each poll writes a `heartbeat` line to `events.jsonl`.
+A run resumed after a crash keeps its original start time.
+
+```sh
+npm run court -- --new --min-hours 6.5
+```
+
 Event logs are in `runs/<date>/<runId>/`, checkpoints in `.omega/runs/` (mock runs: `.omega/mock/`).
 A case that fails is queued for a human and the night goes on; it is heard again by a later `--new`
 run only if no ruling was recorded for it. A new mock run is refused while the latest run is a real,
@@ -84,7 +99,7 @@ with `.env` loaded as above.
 
 | Step                                 | Command                            | What it touches                                                                                          |
 | ------------------------------------ | ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Omega handoff and parallel, real LLM | `npm run omega-check`              | Anthropic only; needs `ANTHROPIC_API_KEY`                                                                |
+| Omega handoff and parallel, real LLM | `npm run omega-check`              | Calls the model of the configured `MODEL_PROVIDER`; writes nothing                                       |
 | One real issue through the agents    | `npm run sample-case`              | Reads SonarQube and `TARGET_REPO_DIR`, calls the model, writes a transcript; no PR                       |
 | Three-case real dry run              | `npm run court -- --new --limit 3` | **Not harmless: opens AND MERGES pull requests on `TARGET_GH_REPO`**, and spends model and Tirion credit |
 
